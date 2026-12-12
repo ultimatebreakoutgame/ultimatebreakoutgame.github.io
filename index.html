@@ -1,11 +1,10 @@
-```html
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101918">
-<title>终极突围 3D 第一人称版</title>
+<title>终极突围 3D 第一人称版 · 高清画质升级</title>
 <style>
 *{box-sizing:border-box;-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent}
 html,body,canvas,button,#gamebox,#shop,.item,.stat{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
@@ -136,13 +135,14 @@ canvas{display:block;width:100%;border:2px solid #63776b;border-radius:9px;touch
   <div style="margin-top:12px"><button id="closeShop">关闭军需中心</button></div>
  </section>
 </div>
-<div class="note">已针对 Google Chrome（谷歌浏览器）优化，也兼容较新的 Edge、Firefox、Safari。电脑：W/S前进后退，A/D左右平移，鼠标移动转向，鼠标左键射击，右键开镜，Shift跑，Ctrl蹲下，空格跳跃，R换弹。<br>手机：拖动左侧摇杆移动，滑动游戏画面转向，使用顶部开镜/蹲下/跑/跳按钮，按住开火按钮射击。<br>金币、武器、升级、皮肤和装备会自动保存在当前浏览器。<br>3D视角：W/S前进后退，A/D横向移动，移动鼠标或滑动画面转向。</div>
+<div class="note">已针对 Google Chrome（谷歌浏览器）优化，也兼容较新的 Edge、Firefox、Safari。电脑：W/S前进后退，A/D左右平移，鼠标移动转向，鼠标左键射击，右键开镜，Shift跑，Ctrl蹲下，空格跳跃，R换弹。<br>手机：拖动左侧摇杆移动，滑动游戏画面转向，使用顶部开镜/蹲下/跑/跳按钮，按住开火按钮射击。<br>金币、武器、升级、皮肤和装备会自动保存在当前浏览器。<br>3D视角：W/S前进后退，A/D横向移动，移动鼠标或滑动画面转向。高清升级：更高渲染倍率、2048阴影贴图、材质微表面凹凸细节和增强光照；多人房间自动降低渲染倍率以保持流畅。</div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.91.1/+esm';
 'use strict';
 const $=id=>document.getElementById(id);
 const SAVE_KEY='ultimate_breakout_save_v2';
+const GAME_VERSION='HD-1.0';
 const SUPABASE_URL='https://nrwyfarftomaddvswdpt.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_h5z8nnz-Dw7WyA_iGd_Bwg_l0_49q5K';
 const ONLINE_BOARD_READY=SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20;
@@ -160,20 +160,29 @@ let playerName='游客',selectedMap='training',score=0,hp=100,coins=0,totalEarne
 let owned={pistol:true},weaponLevels={pistol:1,ak:1,m4:1,sniper:1,shotgun:1,lmg:1,smg:1,rail:1},ownedSkins={default:true},ownedGear={},equipped={};
 let running=false,shopOpen=false,reloading=false,fireHeld=false,lastShot=0,lastTime=0,spawnTimer=0,keys={},stick={x:0,y:0};
 let scoped=false,crouched=false,sprinting=false,jumpVelocity=0,groundY=1.7,playerHeight=1.7;
-let scene,camera,renderer,clock,worldGroup,weaponGroup,raycaster,playerVelocity= new THREE.Vector3(),enemies=[],projectiles=[],effects=[],muzzleLight,hitMeshes=[];
+let surfaceBump=null,scene,camera,renderer,clock,worldGroup,weaponGroup,raycaster,playerVelocity= new THREE.Vector3(),enemies=[],projectiles=[],effects=[],muzzleLight,hitMeshes=[];
 let realtimeClient=null,realtimeChannel=null,roomJoined=false,roomSendTimer=0,worldSendTimer=0,matchEnded=false;const matchStats=new Map();const playerId=(()=>{try{let v=localStorage.getItem('ultimate_breakout_player_id');if(!v){v='p-'+Math.random().toString(36).slice(2,11);localStorage.setItem('ultimate_breakout_player_id',v);}return v;}catch(e){return 'p-'+Math.random().toString(36).slice(2,11);}})();const remotePlayers=new Map();
 const gameBox=$('gamebox');
 $('game').remove();
 const mount=document.createElement('div');mount.id='threeGame';mount.style.cssText='position:relative;width:100%;height:auto;aspect-ratio:720/460;border:2px solid #63776b;border-radius:9px;overflow:hidden;background:#182a28;touch-action:none';
-$('overlay').before(mount);
 function init3D(){
  scene=new THREE.Scene();scene.background=new THREE.Color(MAPS[selectedMap].sky);scene.fog=new THREE.Fog(MAPS[selectedMap].sky,24,78);
- camera=new THREE.PerspectiveCamera(76,720/460,.08,140);camera.position.set(0,1.7,9);camera.rotation.order='YXZ';scene.add(camera); // 关键：相机必须加入场景树，作为子对象的枪模才会被渲染
- renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.85));renderer.setSize(mount.clientWidth||720,(mount.clientWidth||720)*460/720);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.physicallyCorrectLights=true;mount.appendChild(renderer.domElement);
- scene.add(new THREE.HemisphereLight(0xd8edff,0x766044,2.1));const sun=new THREE.DirectionalLight(0xffedcf,2.4);sun.position.set(-12,22,10);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-82;sun.shadow.camera.right=82;sun.shadow.camera.top=82;sun.shadow.camera.bottom=-82;sun.shadow.bias=-0.00018;scene.add(sun);
+ camera=new THREE.PerspectiveCamera(76,720/460,.08,140);camera.position.set(0,1.7,9);camera.rotation.order='YXZ';scene.add(camera);
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance',stencil:false,depth:true});
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,window.matchMedia('(max-width: 760px)').matches?1.7:2));
+ renderer.setSize(mount.clientWidth||720,(mount.clientWidth||720)*460/720);
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+ renderer.setClearColor(MAPS[selectedMap].sky,1);mount.appendChild(renderer.domElement);
+ surfaceBump=makeSurfaceBump();
+ scene.add(new THREE.HemisphereLight(0xdceeff,0x74634e,2.25));
+ const sun=new THREE.DirectionalLight(0xffedcf,2.65);sun.position.set(-12,24,10);sun.castShadow=true;
+ sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-76;sun.shadow.camera.right=76;sun.shadow.camera.top=76;sun.shadow.camera.bottom=-76;
+ sun.shadow.camera.near=.5;sun.shadow.camera.far=120;sun.shadow.bias=-0.00012;sun.shadow.normalBias=.025;sun.shadow.radius=3;scene.add(sun);
+ const fill=new THREE.DirectionalLight(0xa8cfff,.55);fill.position.set(18,10,-16);scene.add(fill);
  worldGroup=new THREE.Group();scene.add(worldGroup);raycaster=new THREE.Raycaster();clock=new THREE.Clock();
  buildWorld();buildWeapon();
- const resize=()=>{const w=mount.clientWidth||720,h=w*460/720;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};new ResizeObserver(resize).observe(mount);
+ const resize=()=>{const w=mount.clientWidth||720,h=w*460/720;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,roomJoined?1.35:(window.matchMedia('(max-width: 760px)').matches?1.7:2)));renderer.setSize(w,h);};new ResizeObserver(resize).observe(mount);window.addEventListener('orientationchange',()=>setTimeout(resize,180));
  renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
  renderer.domElement.addEventListener('pointerdown',e=>{if(!running||shopOpen)return;if(e.pointerType==='mouse'){if(e.button===2){setScope(true);return;}renderer.domElement.requestPointerLock?.();shoot();}});
  window.addEventListener('pointerup',e=>{if(e.pointerType==='mouse'&&e.button===2)setScope(false);});
@@ -181,12 +190,21 @@ function init3D(){
  renderer.domElement.addEventListener('pointerup',()=>{});
  animate();
 }
-function mat(color,roughness=.8,metalness=0){return new THREE.MeshStandardMaterial({color,roughness,metalness});}
+function makeSurfaceBump(){
+ const c=document.createElement('canvas');c.width=c.height=512;const ctx=c.getContext('2d');
+ const img=ctx.createImageData(512,512);
+ let seed=73421;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<img.data.length;i+=4){const n=105+Math.floor(rand()*75);img.data[i]=img.data[i+1]=img.data[i+2]=n;img.data[i+3]=255;}
+ ctx.putImageData(img,0,0);
+ for(let i=0;i<900;i++){ctx.strokeStyle=`rgba(25,25,25,${rand()*.16})`;ctx.lineWidth=.5+rand()*1.8;ctx.beginPath();const x=rand()*512,y=rand()*512;ctx.moveTo(x,y);ctx.lineTo(x+(rand()-.5)*18,y+(rand()-.5)*18);ctx.stroke();}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2.5,2.5);t.anisotropy=Math.min(8,renderer?.capabilities?.getMaxAnisotropy?.()||4);t.needsUpdate=true;return t;
+}
+function mat(color,roughness=.8,metalness=0){return new THREE.MeshStandardMaterial({color,roughness,metalness,bumpMap:surfaceBump||null,bumpScale:.035});}
 function box(parent,x,y,z,sx,sy,sz,color,opts={}){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color,opts.roughness??.8,opts.metalness??0));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
 function buildWorld(){
  while(worldGroup.children.length)worldGroup.remove(worldGroup.children[0]);hitMeshes=[];
  const cfg=MAPS[selectedMap];scene.background.setHex(cfg.sky);scene.fog.color.setHex(cfg.sky);
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(144,144),mat(cfg.ground));floor.rotation.x=-Math.PI/2;floor.position.y=0;floor.receiveShadow=true;worldGroup.add(floor);
+ const floorMat=mat(cfg.ground,.98,0);floorMat.bumpScale=.075;const floor=new THREE.Mesh(new THREE.PlaneGeometry(144,144),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=0;floor.receiveShadow=true;worldGroup.add(floor);
  const grid=new THREE.GridHelper(144,72,0x5b5949,0x8a826d);grid.position.y=.012;worldGroup.add(grid);
  const walls=[[0,4,-70,144,8,1],[0,4,70,144,8,1],[-70,4,0,1,8,144],[70,4,0,1,8,144]];
  walls.forEach(a=>{const m=box(worldGroup,...a.slice(0,6),cfg.wall);hitMeshes.push(m);});
@@ -194,31 +212,28 @@ function buildWorld(){
  blocks.forEach((a,i)=>{const m=box(worldGroup,...a,cfg.wall+(i%2?0x080808:0),{roughness:.92});hitMeshes.push(m);const trim=box(worldGroup,a[0],a[1]+a[4]/2+.04,a[2],a[3],.08,a[5],0x39443d);});
  const buildings=layout.buildings;
  buildings.forEach((b,i)=>{const [x,y,z,w,h,d]=b;const wallColor=[0x77766b,0x666e75,0x8a765d,0x59675f,0x777d83][i];
-  const wallsInBuilding=[
-   [x,y,z-d/2,w,h,.55], [x-w/2,y,z,.55,h,d], [x+w/2,y,z,.55,h,d],
-   [x-w/2+1.7,y,z+d/2,w/2-1.7,h,.55], [x+w/2-1.7,y,z+d/2,w/2-1.7,h,.55]
-  ];
+  const wallsInBuilding=[[x,y,z-d/2,w,h,.55],[x-w/2,y,z,.55,h,d],[x+w/2,y,z,.55,h,d],[x-w/2+1.7,y,z+d/2,w/2-1.7,h,.55],[x+w/2-1.7,y,z+d/2,w/2-1.7,h,.55]];
   wallsInBuilding.forEach(a=>{const m=box(worldGroup,...a,wallColor);hitMeshes.push(m);});
   box(worldGroup,x,y+h/2,z,w+.5,.35,d+.5,0x343d3a);
   const p1=box(worldGroup,x-2.05,1.5,z+d/2,0.55,3,.65,0x4c514a),p2=box(worldGroup,x+2.05,1.5,z+d/2,0.55,3,.65,0x4c514a);hitMeshes.push(p1,p2);
  });
- const roadMat=mat(0x454b4b,.96),sideMat=mat(0xaaa394,.9),markMat=new THREE.MeshStandardMaterial({color:0xd8c99b,roughness:.85});
+ const roadMat=mat(0x454b4b,.98),sideMat=mat(0xaaa394,.9),markMat=new THREE.MeshStandardMaterial({color:0xd8c99b,roughness:.85});
  const road=new THREE.Mesh(new THREE.PlaneGeometry(13,138),roadMat);road.rotation.x=-Math.PI/2;road.position.set(0,.018,0);road.receiveShadow=true;worldGroup.add(road);
  for(const x of [-6.8,6.8]){const curb=new THREE.Mesh(new THREE.BoxGeometry(.28,.16,138),sideMat);curb.position.set(x,.08,0);curb.receiveShadow=true;worldGroup.add(curb);}
  for(let z=-64;z<=64;z+=9){const dash=new THREE.Mesh(new THREE.BoxGeometry(.16,.025,4.2),markMat);dash.position.set(0,.04,z);worldGroup.add(dash);}
- buildings.forEach((b,i)=>{const [x,y,z,w,h,d]=b;const glass=new THREE.MeshStandardMaterial({color:[0x8eb7c2,0x9bb4bb,0x657f89][i%3],metalness:.32,roughness:.22,emissive:0x172a30,emissiveIntensity:.22});
+ buildings.forEach((b,i)=>{const [x,y,z,w,h,d]=b;const glass=new THREE.MeshStandardMaterial({color:[0x8eb7c2,0x9bb4bb,0x657f89][i%3],metalness:.42,roughness:.16,emissive:0x172a30,emissiveIntensity:.28});
   for(let row=0;row<2;row++)for(let col=0;col<3;col++){
    const wx=x-w/2+2.2+col*((w-4.4)/2),wy=1.7+row*2.35;
    const pane=new THREE.Mesh(new THREE.BoxGeometry(1.35,1.05,.075),glass);pane.position.set(wx,wy,z+d/2+.34);worldGroup.add(pane);
    const frame=box(worldGroup,wx,wy,z+d/2+.39,1.52,1.22,.08,0x343c3d,{roughness:.55,metalness:.25});
    pane.position.z=z+d/2+.445;pane.renderOrder=2;
-   const mullion=box(worldGroup,wx,wy,z+d/2+.49,.055,1.12,.035,0x313b3b);mullion.castShadow=false;
+   const mullion=box(worldGroup,wx,wy,z+d/2+.49,.055,1.12,.035,0x313b3b);
   }
   const awning=box(worldGroup,x,2.65,z+d/2+.8,4.8,.16,1.25,0x8a6545);awning.rotation.x=-.08;
   for(const side of [-1,1]){const ac=box(worldGroup,x+side*(w*.34),h+.25,z,1.15,.7,.9,0x929b99);ac.position.y=h+.45;const fan=new THREE.Mesh(new THREE.CylinderGeometry(.26,.26,.08,16),mat(0x424c4c,.5,.45));fan.rotation.x=Math.PI/2;fan.position.set(ac.position.x,h+.45,z+.48);worldGroup.add(fan);}
   const roofVent=box(worldGroup,x-w*.22,h+.35,z-d*.18,1.2,.7,1.1,0x59625e);roofVent.position.y=h+.55;
  });
- function addCar(x,z,angle=0){const car=new THREE.Group();car.position.set(x,0,z);car.rotation.y=angle;const body=box(car,0,.62,0,2.15,.72,4.1,0x58645f,{roughness:.55,metalness:.35});const cabin=box(car,0,1.2,-.25,1.72,.72,2.05,0x34474b,{roughness:.28,metalness:.3});cabin.material=mat(0x34474b,.28,.3);for(const side of [-1,1])for(const zz of [-1.35,1.35]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,16),mat(0x171b1b,.9));wheel.rotation.z=Math.PI/2;wheel.position.set(side*1.08,.38,zz);car.add(wheel);}const bumper=box(car,0,.42,2.08,2.18,.22,.18,0x9a9b8d,{metalness:.55});worldGroup.add(car);}
+ function addCar(x,z,angle=0){const car=new THREE.Group();car.position.set(x,0,z);car.rotation.y=angle;box(car,0,.62,0,2.15,.72,4.1,0x58645f,{roughness:.55,metalness:.35});const cabin=box(car,0,1.2,-.25,1.72,.72,2.05,0x34474b,{roughness:.28,metalness:.3});cabin.material=mat(0x34474b,.28,.3);for(const side of [-1,1])for(const zz of [-1.35,1.35]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,16),mat(0x171b1b,.9));wheel.rotation.z=Math.PI/2;wheel.position.set(side*1.08,.38,zz);car.add(wheel);}box(car,0,.42,2.08,2.18,.22,.18,0x9a9b8d,{metalness:.55});worldGroup.add(car);}
  addCar(-10,-34,.25);addCar(11,35,-.4);addCar(54,-20,Math.PI/2);
  let seed=selectedMap==='desert'?921:selectedMap==='snow'?472:selectedMap==='city'?735:183;
  const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
@@ -358,23 +373,24 @@ function shoot(){
  lastShot=now;ammo--;updateUI();
  if(muzzleLight){muzzleLight.intensity=22;setTimeout(()=>{if(muzzleLight)muzzleLight.intensity=0;},55);}
  if(weaponGroup){weaponGroup.position.z=-.70;setTimeout(()=>{if(weaponGroup)weaponGroup.position.z=-.78;},75);}
- camera.updateMatrixWorld(true);raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+ camera.updateMatrixWorld(true);raycaster.setFromCamera(new THREE.Vector2(0,0),camera);raycaster.far=100;
+ const wallHits=raycaster.intersectObjects(hitMeshes,false);const wallDistance=wallHits.length?wallHits[0].distance:Infinity;
  let nearest=null,nearestDistance=Infinity;
  for(const e of enemies){
   if(!e.alive)continue;updateEnemyCollider(e);
   const hitPoint=new THREE.Vector3();
   if(raycaster.ray.intersectBox(e.collider,hitPoint)){
    const d=hitPoint.distanceTo(camera.position);
-   if(d<nearestDistance){nearest=e;nearestDistance=d;}
+   if(d<nearestDistance&&d<wallDistance){nearest=e;nearestDistance=d;}
   }
  }
  if(nearest){const amount=w.damage*(1+((weaponLevels[weapon]||1)-1)*.35);if(roomJoined&&!isRoomHost())sendRoomEvent('player-hit',{enemyId:nearest.id,amount,attacker:playerId});else damageEnemy(nearest,amount,playerId);}
 }
 function isRoomHost(){if(!roomJoined||!realtimeChannel)return true;const ids=[playerId,...Array.from(remotePlayers.keys())].sort();return ids[0]===playerId;}
 function sendRoomEvent(event,payload){if(!roomJoined||!realtimeChannel)return;realtimeChannel.send({type:'broadcast',event,payload:{...payload,from:playerId,at:Date.now()}}).catch(e=>console.warn('room event send failed',e));}
-function receiveEnemySnapshot(list){if(!Array.isArray(list))return;const seen=new Set();for(const st of list){if(!st||!st.id)continue;seen.add(st.id);let e=enemies.find(x=>x.id===st.id);if(!e)e=createEnemy({id:st.id,x:st.x,z:st.z,yaw:st.yaw,hp:st.hp,weaponType:st.weaponType,remote:true});e.remoteControlled=true;e.group.position.set(st.x,0,st.z);e.group.rotation.y=st.yaw||0;e.hp=st.hp;e.alive=st.alive!==false;if(!e.alive)worldGroup.remove(e.group);else if(!e.group.parent)worldGroup.add(e.group);updateEnemyCollider(e);}for(const e of enemies){if(e.remoteControlled&&!seen.has(e.id)){worldGroup.remove(e.group);e.alive=false;}}enemies=enemies.filter(e=>e.alive||!e.remoteControlled);}
+function receiveEnemySnapshot(payload){const list=Array.isArray(payload)?payload:payload?.enemies;if(typeof payload?.score==='number')score=payload.score;if(typeof payload?.coins==='number')coins=payload.coins;if(!Array.isArray(list))return;const seen=new Set();for(const st of list){if(!st||!st.id)continue;seen.add(st.id);let e=enemies.find(x=>x.id===st.id);if(!e)e=createEnemy({id:st.id,x:st.x,z:st.z,yaw:st.yaw,hp:st.hp,weaponType:st.weaponType,remote:true});e.remoteControlled=true;e.group.position.set(st.x,0,st.z);e.group.rotation.y=st.yaw||0;e.hp=st.hp;e.alive=st.alive!==false;if(!e.alive)worldGroup.remove(e.group);else if(!e.group.parent)worldGroup.add(e.group);updateEnemyCollider(e);}for(const e of enemies){if(e.remoteControlled&&!seen.has(e.id)){worldGroup.remove(e.group);e.alive=false;}}enemies=enemies.filter(e=>e.alive||!e.remoteControlled);}
 function receiveRoomEvent(event,payload){if(!payload||payload.from===playerId)return;
- if(event==='enemy-snapshot'){receiveEnemySnapshot(payload.enemies);return;}
+ if(event==='enemy-snapshot'){receiveEnemySnapshot(payload);updateUI();return;}
  if(event==='player-hit'&&isRoomHost()){const e=enemies.find(x=>x.id===payload.enemyId&&x.alive&&!x.remoteControlled);if(e)damageEnemy(e,Math.min(150,Math.max(0,Number(payload.amount)||0)),payload.attacker);return;}
  if(event==='enemy-health'){const e=enemies.find(x=>x.id===payload.enemyId);if(e){e.hp=payload.hp;e.alive=payload.alive;if(!e.alive)worldGroup.remove(e.group);}return;}
  if(event==='enemy-killed'){const e=enemies.find(x=>x.id===payload.enemyId);if(e){e.alive=false;worldGroup.remove(e.group);}score=Number(payload.score)||score;coins=Number(payload.coins)||coins;totalEarned=Number(payload.totalEarned)||totalEarned;updateUI();return;}
@@ -385,12 +401,12 @@ function receiveRoomEvent(event,payload){if(!payload||payload.from===playerId)re
  if(event==='match-over'){running=false;matchEnded=true;score=Number(payload.score)||score;$('message').textContent='多人比赛结束！最终得分：'+score+'；胜者：'+(payload.winner||'未公布');$('start').textContent='重新开始';$('overlay').style.display='flex';saveGame();return;}
  if(event==='player-damage'&&payload.target===playerId){hp=Math.max(0,hp-(Number(payload.damage)||0));updateUI();if(hp<=0){hp=0;gameOver();}}
 }
-function sendEnemySnapshot(){if(!roomJoined||!isRoomHost())return;const data=enemies.filter(e=>e.alive&&!e.remoteControlled).map(e=>({id:e.id,x:+e.group.position.x.toFixed(2),z:+e.group.position.z.toFixed(2),yaw:+e.group.rotation.y.toFixed(3),hp:e.hp,alive:e.alive,weaponType:e.weaponType}));sendRoomEvent('enemy-snapshot',{enemies:data});sendRoomEvent('match-state',{score,coins});}
+function sendEnemySnapshot(){if(!roomJoined||!isRoomHost())return;const data=enemies.filter(e=>e.alive&&!e.remoteControlled).map(e=>({id:e.id,x:+e.group.position.x.toFixed(2),z:+e.group.position.z.toFixed(2),yaw:+e.group.rotation.y.toFixed(3),hp:e.hp,alive:e.alive,weaponType:e.weaponType}));sendRoomEvent('enemy-snapshot',{enemies:data,score,coins});}
 function makeRemotePlayer(id,state){const group=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.72,4,8),new THREE.MeshStandardMaterial({color:0x39a7d7,roughness:.72}));body.position.y=1.05;group.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),new THREE.MeshStandardMaterial({color:0xc99b7b}));head.position.y=1.68;group.add(head);const gun=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.7),new THREE.MeshStandardMaterial({color:0x202827,metalness:.35}));gun.position.set(.35,1.22,-.3);group.add(gun);const canvas=document.createElement('canvas');canvas.width=256;canvas.height=64;const ctx=canvas.getContext('2d');ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(0,0,256,64);ctx.fillStyle='#fff';ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.fillText(String(state.name||'玩家').slice(0,14),128,42);const tex=new THREE.CanvasTexture(canvas);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sprite.scale.set(2.2,.55,1);sprite.position.y=2.25;group.add(sprite);worldGroup.add(group);const obj={group,target:new THREE.Vector3(state.x||0,0,state.z||0),yaw:state.yaw||0,lastSeen:performance.now()};remotePlayers.set(id,obj);return obj;}
 function receiveRemoteState(st){if(st?.payload)st=st.payload;if(!st||st.id===playerId||!Number.isFinite(st.x)||!Number.isFinite(st.z))return;let r=remotePlayers.get(st.id);if(!r)r=makeRemotePlayer(st.id,st);r.target.set(st.x,0,st.z);r.yaw=Number(st.yaw)||0;r.lastSeen=performance.now();}
 async function joinMultiplayerRoom(){const room=String($('roomCode').value||'').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,16);if(room.length<3){$('roomStatus').textContent='房间号至少3位';return;}if(roomJoined)await leaveMultiplayerRoom();try{$('roomStatus').textContent='正在连接…';realtimeClient=realtimeClient||createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{realtime:{params:{eventsPerSecond:15}}});realtimeChannel=realtimeClient.channel('ultimate-breakout-'+room+'-'+selectedMap,{config:{broadcast:{self:false,ack:false},presence:{key:playerId}}});realtimeChannel.on('broadcast',{event:'player-state'},({payload})=>receiveRemoteState(payload));
- for(const ev of ['enemy-snapshot','player-hit','enemy-health','enemy-killed','enemy-shot','enemy-grenade','match-state','match-over','player-damage'])realtimeChannel.on('broadcast',{event:ev},({payload})=>receiveRoomEvent(ev,payload));realtimeChannel.on('broadcast',{event:'player-left'},({payload})=>{const r=remotePlayers.get(payload?.id);if(r){worldGroup.remove(r.group);remotePlayers.delete(payload.id);}});realtimeChannel.on('presence',{event:'sync'},()=>{Object.values(realtimeChannel.presenceState()).flat().forEach(v=>receiveRemoteState(v));});realtimeChannel.subscribe(async status=>{if(status==='SUBSCRIBED'){roomJoined=true;$('roomStatus').textContent='已加入 '+room+' · '+MAPS[selectedMap].name;$('joinRoomBtn').disabled=true;$('leaveRoomBtn').disabled=false;await realtimeChannel.track({id:playerId,name:playerName,x:camera.position.x,z:camera.position.z,yaw:camera.rotation.y,hp});}else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status))$('roomStatus').textContent='连接失败：请检查 Supabase Realtime';});}catch(err){console.error(err);$('roomStatus').textContent='连接失败：'+(err.message||'网络错误');}}
-async function leaveMultiplayerRoom(){if(realtimeChannel){try{await realtimeChannel.send({type:'broadcast',event:'player-left',payload:{id:playerId}});await realtimeClient.removeChannel(realtimeChannel);}catch(e){}realtimeChannel=null;}roomJoined=false;remotePlayers.forEach(r=>worldGroup.remove(r.group));remotePlayers.clear();$('joinRoomBtn').disabled=false;$('leaveRoomBtn').disabled=true;$('roomStatus').textContent='已退出房间';}
+ for(const ev of ['enemy-snapshot','player-hit','enemy-health','enemy-killed','enemy-shot','enemy-grenade','match-state','match-over','player-damage'])realtimeChannel.on('broadcast',{event:ev},({payload})=>receiveRoomEvent(ev,payload));realtimeChannel.on('broadcast',{event:'player-left'},({payload})=>{const r=remotePlayers.get(payload?.id);if(r){worldGroup.remove(r.group);remotePlayers.delete(payload.id);}});realtimeChannel.on('presence',{event:'sync'},()=>{Object.values(realtimeChannel.presenceState()).flat().forEach(v=>receiveRemoteState(v));});realtimeChannel.subscribe(async status=>{if(status==='SUBSCRIBED'){roomJoined=true;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.35));renderer.setSize(mount.clientWidth||720,(mount.clientWidth||720)*460/720);$('roomStatus').textContent='已加入 '+room+' · '+MAPS[selectedMap].name;$('joinRoomBtn').disabled=true;$('leaveRoomBtn').disabled=false;await realtimeChannel.track({id:playerId,name:playerName,x:camera.position.x,z:camera.position.z,yaw:camera.rotation.y,hp});}else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status))$('roomStatus').textContent='连接失败：请检查 Supabase Realtime';});}catch(err){console.error(err);$('roomStatus').textContent='连接失败：'+(err.message||'网络错误');}}
+async function leaveMultiplayerRoom(){if(realtimeChannel){try{await realtimeChannel.send({type:'broadcast',event:'player-left',payload:{id:playerId}});await realtimeClient.removeChannel(realtimeChannel);}catch(e){}realtimeChannel=null;}roomJoined=false;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,window.matchMedia('(max-width: 760px)').matches?1.7:2));renderer.setSize(mount.clientWidth||720,(mount.clientWidth||720)*460/720);remotePlayers.forEach(r=>worldGroup.remove(r.group));remotePlayers.clear();$('joinRoomBtn').disabled=false;$('leaveRoomBtn').disabled=true;$('roomStatus').textContent='已退出房间';}
 async function sendMultiplayerState(){if(!roomJoined||!realtimeChannel)return;const state={id:playerId,name:playerName,x:Number(camera.position.x.toFixed(2)),z:Number(camera.position.z.toFixed(2)),yaw:Number(camera.rotation.y.toFixed(3)),hp:Math.round(hp),weapon,score,room:$('roomCode').value};try{await realtimeChannel.send({type:'broadcast',event:'player-state',payload:state});}catch(e){console.warn('Realtime send failed',e);}}
 function updateRemotePlayers(dt){const now=performance.now();remotePlayers.forEach((r,id)=>{if(now-r.lastSeen>9000){worldGroup.remove(r.group);remotePlayers.delete(id);return;}r.group.position.lerp(r.target,Math.min(1,dt*12));r.group.rotation.y=THREE.MathUtils.lerp(r.group.rotation.y,r.yaw,Math.min(1,dt*10));});}
 function updateUI(){$('score').textContent=score;$('hp').textContent=Math.max(0,Math.ceil(hp));$('ammo').textContent=ammo;$('coins').textContent=coins;$('shopCoins').textContent=coins;$('totalEarned').textContent=totalEarned;$('level').textContent='Lv.'+(weaponLevels[weapon]||1);$('playerName').textContent=playerName;$('backpackSummary').textContent='当前武器：'+weaponBase[weapon].name+' ｜ 医疗包：'+medkits+' ｜ 手雷：'+grenades;}
@@ -400,7 +416,7 @@ function reset(){matchEnded=false;if(roomJoined)sendRoomEvent('match-reset',{by:
 let audioStarted=false;
 function gameOver(){running=false;if(roomJoined){matchEnded=true;sendRoomEvent('match-over',{score,winner:playerName});}$('message').textContent='战斗结束！得分：'+score+'，金币：'+coins;$('start').textContent='重新开始';$('overlay').style.display='flex';saveBoard();saveGame();}
 function update(dt){
- updateRemotePlayers(dt);if(roomJoined){roomSendTimer-=dt;worldSendTimer-=dt;if(roomSendTimer<=0){roomSendTimer=.10;sendMultiplayerState();}if(worldSendTimer<=0){worldSendTimer=.16;sendEnemySnapshot();}}
+ updateRemotePlayers(dt);if(roomJoined){roomSendTimer-=dt;worldSendTimer-=dt;if(roomSendTimer<=0){roomSendTimer=.15;sendMultiplayerState();}if(worldSendTimer<=0){worldSendTimer=.5;sendEnemySnapshot();}}
  if(!running||shopOpen)return;
  const forward=(keys.w||keys.ArrowUp?1:0)-(keys.s||keys.ArrowDown?1:0)-stick.y;
  const side=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0)+stick.x;
@@ -419,8 +435,7 @@ function update(dt){
    if(!probe(direct)||e.think<=0){const angles=[0,.45,-.45,.9,-.9,1.35,-1.35,Math.PI];let best=null,bestScore=-Infinity;for(const a of angles){const v=direct.clone().applyAxisAngle(new THREE.Vector3(0,1,0),a);if(!probe(v))continue;const scorePath=v.dot(direct)*3+(Math.random()*.12);if(scorePath>bestScore){best=v;bestScore=scorePath;}}if(best)chosen=best;e.think=.35+Math.random()*.25;}else if(e.waypoint){chosen=e.waypoint;}
    e.waypoint=chosen.clone();moveWithCollision(e.group,chosen.x*e.speed*dt,chosen.z*e.speed*dt,.48,e);e.group.lookAt(camera.position.x,0,camera.position.z);
   }
-  e.think-=dt;
-  e.shoot-=dt;e.grenadeCooldown-=dt;
+  e.think-=dt;e.shoot-=dt;e.grenadeCooldown-=dt;
   if(dist<48&&dist>2.8&&e.shoot<=0){
    const startPos=e.group.position.clone().add(new THREE.Vector3(0,1.38,0));
    const target=new THREE.Vector3(camera.position.x,camera.position.y-.25,camera.position.z);
@@ -438,7 +453,7 @@ function update(dt){
  });
  for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i];
   if(p.grenade){p.vel.y-=9.8*dt;p.mesh.position.addScaledVector(p.vel,dt);p.fuse-=dt;p.life-=dt;const landed=p.mesh.position.y<.18;if(landed){p.mesh.position.y=.18;p.vel.set(0,0,0);}if(p.fuse<=0||p.life<=0){const explosionPos=p.mesh.position.clone();const d=explosionPos.distanceTo(camera.position);if(d<5.2){const reduction=(equipped.vest?.25:0)+(equipped.helmet?.2:0);const falloff=1-d/5.2;const dealt=p.damage*Math.max(.18,falloff)*(1-reduction);hp-=dealt;if(roomJoined)sendRoomEvent('player-damage',{target:playerId,damage:dealt});}createExplosion(explosionPos);p.life=0;}}
-  else{p.mesh.position.addScaledVector(p.vel,dt);p.life-=dt;if(p.enemy&&p.mesh.position.distanceTo(camera.position)<.72){const reduction=(equipped.vest?.25:0)+(equipped.helmet?.2:0);const dealt=p.damage*(1-reduction);hp-=dealt;if(roomJoined)sendRoomEvent('player-damage',{target:playerId,damage:dealt});p.life=0;}}
+  else{const oldPosition=p.mesh.position.clone();const movement=p.vel.clone().multiplyScalar(dt);const distance=movement.length();let blocked=false;if(distance>0){raycaster.set(oldPosition,movement.clone().normalize());raycaster.near=.05;raycaster.far=distance;const wallHits=raycaster.intersectObjects(hitMeshes,false);if(wallHits.length){p.mesh.position.copy(wallHits[0].point);blocked=true;}}if(!blocked){p.mesh.position.add(movement);if(p.enemy&&p.mesh.position.distanceTo(camera.position)<.72){const reduction=(equipped.vest?.25:0)+(equipped.helmet?.2:0);const dealt=p.damage*(1-reduction);hp-=dealt;if(roomJoined)sendRoomEvent('player-damage',{target:playerId,damage:dealt});p.life=0;}}else{p.life=0;}p.life-=dt;}
   if(p.life<=0){worldGroup.remove(p.mesh);projectiles.splice(i,1);}
  }
  for(let i=effects.length-1;i>=0;i--){const fx=effects[i];fx.life-=dt;const t=1-Math.max(0,fx.life)/fx.maxLife;const fade=Math.max(0,fx.life/fx.maxLife);
