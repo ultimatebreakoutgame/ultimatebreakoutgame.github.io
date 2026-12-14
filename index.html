@@ -474,6 +474,140 @@ function findEnemySpawn(){
  }
  return {x:-58,z:-58};
 }
+
+function buildStylizedHuman(options = {}) {
+    const group = new THREE.Group();
+
+    const skin = new THREE.MeshStandardMaterial({
+        color: options.skinColor || 0xc99572,
+        roughness: 0.78
+    });
+
+    const clothes = new THREE.MeshStandardMaterial({
+        color: options.color || 0x263c48,
+        roughness: 0.82
+    });
+
+    const dark = new THREE.MeshStandardMaterial({
+        color: 0x17232c,
+        roughness: 0.8
+    });
+
+    const hair = new THREE.MeshStandardMaterial({
+        color: 0x24201e,
+        roughness: 0.9
+    });
+
+    const detail = new THREE.MeshStandardMaterial({
+        color: 0x9aaeb7,
+        metalness: 0.25,
+        roughness: 0.55
+    });
+
+    function part(geometry, material, x, y, z, parent = group) {
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        parent.add(mesh);
+        return mesh;
+    }
+
+    function sphere(x, y, z, sx, sy, sz, material) {
+        const mesh = part(
+            new THREE.SphereGeometry(1, 24, 18),
+            material, x, y, z
+        );
+        mesh.scale.set(sx, sy, sz);
+        return mesh;
+    }
+
+    function capsule(x, y, z, radius, length, material) {
+        return part(
+            new THREE.CapsuleGeometry(radius, length, 6, 12),
+            material, x, y, z
+        );
+    }
+
+    // 骨盆与躯干
+    capsule(0, 0.94, 0, 0.22, 0.25, dark);
+
+    const torso = part(
+        new THREE.CapsuleGeometry(0.29, 0.48, 8, 16),
+        clothes, 0, 1.48, 0
+    );
+    torso.scale.set(1, 1, 0.72);
+
+    // 胸前装饰面板
+    const chest = part(
+        new THREE.BoxGeometry(0.32, 0.32, 0.045),
+        dark, 0, 1.55, -0.205
+    );
+    chest.material = dark;
+
+    // 肩部
+    sphere(-0.34, 1.72, 0, 0.17, 0.17, 0.17, clothes);
+    sphere(0.34, 1.72, 0, 0.17, 0.17, 0.17, clothes);
+
+    // 手臂
+    const armL = capsule(-0.39, 1.40, 0, 0.095, 0.37, clothes);
+    const armR = capsule(0.39, 1.40, 0, 0.095, 0.37, clothes);
+    armL.rotation.z = -0.12;
+    armR.rotation.z = 0.12;
+
+    // 手掌
+    sphere(-0.40, 1.16, 0, 0.085, 0.11, 0.075, skin);
+    sphere(0.40, 1.16, 0, 0.085, 0.11, 0.075, skin);
+
+    // 腿部
+    const legL = capsule(-0.14, 0.57, 0, 0.12, 0.48, dark);
+    const legR = capsule(0.14, 0.57, 0, 0.12, 0.48, dark);
+
+    // 膝部护具装饰
+    sphere(-0.14, 0.53, -0.105, 0.105, 0.10, 0.045, detail);
+    sphere(0.14, 0.53, -0.105, 0.105, 0.10, 0.045, detail);
+
+    // 靴子
+    const bootL = part(
+        new THREE.BoxGeometry(0.19, 0.13, 0.31),
+        dark, -0.14, 0.13, -0.055
+    );
+    const bootR = part(
+        new THREE.BoxGeometry(0.19, 0.13, 0.31),
+        dark, 0.14, 0.13, -0.055
+    );
+
+    // 颈部与头部
+    capsule(0, 1.89, 0, 0.085, 0.10, skin);
+    sphere(0, 2.10, 0, 0.17, 0.22, 0.16, skin);
+
+    // 头发
+    sphere(0, 2.24, 0.005, 0.177, 0.115, 0.17, hair);
+
+    // 耳朵
+    sphere(-0.17, 2.09, 0, 0.035, 0.065, 0.035, skin);
+    sphere(0.17, 2.09, 0, 0.035, 0.065, 0.035, skin);
+
+    // 面部细节
+    const eyeMaterial = new THREE.MeshStandardMaterial({
+        color: 0x20252a,
+        roughness: 0.4
+    });
+
+    sphere(-0.065, 2.12, -0.148, 0.018, 0.018, 0.012, eyeMaterial);
+    sphere(0.065, 2.12, -0.148, 0.018, 0.018, 0.012, eyeMaterial);
+
+    // 衣服肩部装饰
+    sphere(-0.35, 1.75, -0.11, 0.075, 0.055, detail);
+    sphere(0.35, 1.75, -0.11, 0.075, 0.055, detail);
+
+    group.userData.isStylizedHuman = true;
+    group.userData.parts = {
+        torso, armL, armR, legL, legR, bootL, bootR
+    };
+
+    return group;
+}
 function createEnemy(options={}){
  const g=new THREE.Group();
  const armor=mat(0x394943,.72,.22),vestMat=mat(0x6c4036,.82,.08),dark=mat(0x202827,.58,.32),rubber=mat(0x171d1c,.95),skinmat=mat(0xa9785d,.82),metal=mat(0x89918a,.35,.72),cloth=mat(0x303b36,.95),glow=mat(0xc65b36,.38,.25);
