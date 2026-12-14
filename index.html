@@ -216,7 +216,144 @@ function buildWorld(){
  const layout=MAP_LAYOUTS[selectedMap]||MAP_LAYOUTS.training;const blocks=layout.blocks;
  blocks.forEach((a,i)=>{const m=box(worldGroup,...a,cfg.wall+(i%2?0x080808:0),{roughness:.92});hitMeshes.push(m);const trim=box(worldGroup,a[0],a[1]+a[4]/2+.04,a[2],a[3],.08,a[5],0x39443d);});
  // 可进入感更强的建筑群：外墙、屋顶和门洞两侧结构，建筑作为实体障碍。
- const buildings=layout.buildings;
+ 
+const buildings=layout.buildings;
+
+buildings.forEach((b,i)=>{
+ const [x,y,z,w,h,d]=b;
+ const wallColor=[0x77766b,0x666e75,0x8a765d,0x59675f,0x777d83][i%5];
+ const frontZ=z+d/2;
+
+ // 所有实体墙壁统一加入碰撞检测
+ const solidBox=(px,py,pz,sx,sy,sz,color)=>{
+  const m=box(worldGroup,px,py,pz,sx,sy,sz,color);
+  hitMeshes.push(m);
+  return m;
+ };
+
+ // 后墙
+ solidBox(x,y,z-d/2,w,h,.55,wallColor);
+
+ // 左右侧墙
+ solidBox(x-w/2,y,z,.55,h,d,wallColor);
+ solidBox(x+w/2,y,z,.55,h,d,wallColor);
+
+ // 屋顶
+ solidBox(x,y+h/2,z,w+.5,.35,d+.5,0x343d3a);
+
+ // 正面：门洞左右两侧墙壁
+ const doorW=2.4;
+ const bayW=(w-doorW)/2;
+ const windowW=Math.min(2.2,bayW*.48);
+ const windowH=1.5;
+ const windowY=3.8;
+ const windowBottom=windowY-windowH/2;
+ const windowTop=windowY+windowH/2;
+
+ for(const side of [-1,1]){
+  const bayX=x+side*(doorW/2+bayW/2);
+
+  // 窗户下方墙体
+  solidBox(
+   bayX,
+   windowBottom/2,
+   frontZ,
+   bayW,
+   windowBottom,
+   .55,
+   wallColor
+  );
+
+  // 窗户上方墙体
+  const upperH=h-windowTop;
+  solidBox(
+   bayX,
+   windowTop+upperH/2,
+   frontZ,
+   bayW,
+   upperH,
+   .55,
+   wallColor
+  );
+
+  // 窗户左右两侧墙体
+  const stripW=(bayW-windowW)/2;
+
+  for(const s of [-1,1]){
+   solidBox(
+    bayX+s*(windowW/2+stripW/2),
+    windowY,
+    frontZ,
+    stripW,
+    windowH,
+    .55,
+    wallColor
+   );
+  }
+
+  // 窗户玻璃
+  box(
+   worldGroup,
+   bayX,
+   windowY,
+   frontZ+.31,
+   windowW-.12,
+   windowH-.12,
+   .08,
+   0x6d9ba5
+  );
+
+  // 窗户外框
+  const frame=0x202b2b;
+  box(worldGroup,bayX-windowW/2,windowY,frontZ+.39,.12,windowH+.18,.12,frame);
+  box(worldGroup,bayX+windowW/2,windowY,frontZ+.39,.12,windowH+.18,.12,frame);
+  box(worldGroup,bayX,windowY-windowH/2,frontZ+.39,windowW+.12,.12,.12,frame);
+  box(worldGroup,bayX,windowY+windowH/2,frontZ+.39,windowW+.12,.12,.12,frame);
+
+  // 窗户中间分隔条
+  box(worldGroup,bayX,windowY,frontZ+.42,.075,windowH,.12,frame);
+ }
+
+ // 门洞上方横梁
+ const doorH=2.8;
+ solidBox(
+  x,
+  doorH+(h-doorH)/2,
+  frontZ,
+  doorW,
+  h-doorH,
+  .55,
+  wallColor
+ );
+
+ // 门框
+ const doorFrame=0x353a32;
+ box(worldGroup,x-doorW/2,doorH/2,frontZ+.35,.16,doorH,.16,doorFrame);
+ box(worldGroup,x+doorW/2,doorH/2,frontZ+.35,.16,doorH,.16,doorFrame);
+ box(worldGroup,x,doorH,frontZ+.35,doorW+.16,.16,.16,doorFrame);
+
+ // 门板
+ const door=solidBox(
+  x,
+  doorH/2,
+  frontZ-.05,
+  doorW-.25,
+  doorH-.12,
+  .16,
+  0x59412b
+ );
+
+ // 门板装饰
+ box(worldGroup,x,doorH*.72,frontZ+.055,doorW-.55,.07,.035,0x8b6b43);
+ box(worldGroup,x,doorH*.35,frontZ+.055,doorW-.55,.07,.035,0x8b6b43);
+
+ // 门把手
+ box(worldGroup,x+doorW*.32,.95,frontZ+.13,.09,.09,.08,0xd4b66c);
+
+ // 门口台阶
+ solidBox(x,.12,frontZ+.85,doorW+1,.24,1.7,0x77766a);
+});
+
  buildings.forEach((b,i)=>{const [x,y,z,w,h,d]=b;const wallColor=[0x77766b,0x666e75,0x8a765d,0x59675f,0x777d83][i];
   const wallsInBuilding=[
    [x,y,z-d/2,w,h,.55], [x-w/2,y,z,.55,h,d], [x+w/2,y,z,.55,h,d],
