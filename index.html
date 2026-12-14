@@ -777,7 +777,31 @@ async function leaveMultiplayerRoom(){if(realtimeChannel){try{await realtimeChan
 async function sendMultiplayerState(){if(!roomJoined||!realtimeChannel)return;const state={id:playerId,name:playerName,x:Number(camera.position.x.toFixed(2)),z:Number(camera.position.z.toFixed(2)),yaw:Number(camera.rotation.y.toFixed(3)),hp:Math.round(hp),weapon,score,room: $('roomCode').value};try{await realtimeChannel.send({type:'broadcast',event:'player-state',payload:state});}catch(e){console.warn('Realtime send failed',e);}}
 function updateRemotePlayers(dt){const now=performance.now();remotePlayers.forEach((r,id)=>{if(now-r.lastSeen>9000){worldGroup.remove(r.group);remotePlayers.delete(id);return;}r.group.position.lerp(r.target,Math.min(1,dt*12));r.group.rotation.y=THREE.MathUtils.lerp(r.group.rotation.y,r.yaw,Math.min(1,dt*10));});}
 
-function updateUI(){$('score').textContent=score;$('hp').textContent=Math.max(0,Math.ceil(hp));$('ammo').textContent=ammo;$('coins').textContent=coins;$('shopCoins').textContent=coins;$('totalEarned').textContent=totalEarned;$('level').textContent='Lv.'+(weaponLevels[weapon]||1);$('playerName').textContent=playerName;$('backpackSummary').textContent='当前武器：'+weaponBase[weapon].name+' ｜ 医疗包：'+medkits+' ｜ 手雷：'+grenades;}
+function setTextIfChanged(id,value){
+  const el=$(id);
+  const text=String(value);
+  if(el && el.textContent!==text){
+    el.textContent=text;
+  }
+}
+
+function updateUI(){
+  setTextIfChanged('score',score);
+  setTextIfChanged('hp',Math.max(0,Math.ceil(hp)));
+  setTextIfChanged('ammo',ammo);
+  setTextIfChanged('coins',coins);
+  setTextIfChanged('shopCoins',coins);
+  setTextIfChanged('totalEarned',totalEarned);
+  setTextIfChanged('level','Lv.'+(weaponLevels[weapon]||1));
+  setTextIfChanged('playerName',playerName);
+  setTextIfChanged(
+    'backpackSummary',
+    '当前武器：'+weaponBase[weapon].name+
+    ' ｜ 医疗包：'+medkits+
+    ' ｜ 手雷：'+grenades
+  );
+}
+{$('score').textContent=score;$('hp').textContent=Math.max(0,Math.ceil(hp));$('ammo').textContent=ammo;$('coins').textContent=coins;$('shopCoins').textContent=coins;$('totalEarned').textContent=totalEarned;$('level').textContent='Lv.'+(weaponLevels[weapon]||1);$('playerName').textContent=playerName;$('backpackSummary').textContent='当前武器：'+weaponBase[weapon].name+' ｜ 医疗包：'+medkits+' ｜ 手雷：'+grenades;}
 function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({coins,totalEarned,owned,weaponLevels,weapon,ownedSkins,skin,ownedGear,equipped,medkits,grenades}));}catch(e){}}
 function loadGame(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(!d)return;coins=d.coins||0;totalEarned=d.totalEarned||0;Object.assign(owned,d.owned||{});Object.assign(weaponLevels,d.weaponLevels||{});Object.assign(ownedSkins,d.ownedSkins||{});Object.assign(ownedGear,d.ownedGear||{});Object.assign(equipped,d.equipped||{});weapon=owned[d.weapon]?d.weapon:'pistol';skin=d.skin||'default';medkits=d.medkits||0;grenades=d.grenades||0;}catch(e){}}
 function reset(){matchEnded=false;if(roomJoined)sendRoomEvent('match-reset',{by:playerName});if(!audioStarted){audioStarted=true;}score=0;hp=100;ammo=weaponBase[weapon].mag;running=true;shopOpen=false;$('shop').hidden=true;$('overlay').style.display='none';$('shopToggle').textContent='🏪 商店';camera.position.set(0,1.7,9);camera.rotation.set(0,0,0);scoped=false;crouched=false;sprinting=false;jumpVelocity=0;camera.fov=76;camera.updateProjectionMatrix();$('aimReticle').classList.remove('scoped');$('scopeBtn').classList.remove('active');$('crouchBtn').classList.remove('active');$('sprintBtn').classList.remove('active');buildWeapon();enemies.forEach(e=>worldGroup.remove(e.group));enemies=[];projectiles.forEach(p=>worldGroup.remove(p.mesh));projectiles=[];effects.forEach(e=>worldGroup.remove(e.group));effects=[];spawnTimer=0;updateUI();}
