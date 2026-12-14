@@ -715,7 +715,61 @@ function receiveRoomEvent(event,payload){if(!payload||payload.from===playerId)re
 }
 function sendEnemySnapshot(){if(!roomJoined||!isRoomHost())return;const data=enemies.filter(e=>e.alive&&!e.remoteControlled).map(e=>({id:e.id,x:+e.group.position.x.toFixed(2),z:+e.group.position.z.toFixed(2),yaw:+e.group.rotation.y.toFixed(3),hp:e.hp,alive:e.alive,weaponType:e.weaponType}));sendRoomEvent('enemy-snapshot',{enemies:data,score,coins});}
 // ===== Supabase Realtime 多人房间：同步玩家位置、朝向和生命值 =====
-function makeRemotePlayer(id,state){const group=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.72,4,8),new THREE.MeshStandardMaterial({color:0x39a7d7,roughness:.72}));body.position.y=1.05;group.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),new THREE.MeshStandardMaterial({color:0xc99b7b}));head.position.y=1.68;group.add(head);const gun=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.7),new THREE.MeshStandardMaterial({color:0x202827,metalness:.35}));gun.position.set(.35,1.22,-.3);group.add(gun);const canvas=document.createElement('canvas');canvas.width=256;canvas.height=64;const ctx=canvas.getContext('2d');ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(0,0,256,64);ctx.fillStyle='#fff';ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.fillText(String(state.name||'玩家').slice(0,14),128,42);const tex=new THREE.CanvasTexture(canvas);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sprite.scale.set(2.2,.55,1);sprite.position.y=2.25;group.add(sprite);worldGroup.add(group);const obj={group,target:new THREE.Vector3(state.x||0,0,state.z||0),yaw:state.yaw||0,lastSeen:performance.now()};remotePlayers.set(id,obj);return obj;}
+
+function makeRemotePlayer(id, state) {
+    const group = buildStylizedHuman(0x347b91);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 64;
+
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = 'rgba(0,0,0,.7)';
+    ctx.fillRect(0, 0, 256, 64);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+
+    ctx.fillText(
+        String(state.name || '玩家').slice(0, 14),
+        128,
+        42
+    );
+
+    const texture = new THREE.CanvasTexture(canvas);
+
+    const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+            map: texture,
+            transparent: true,
+            depthTest: false
+        })
+    );
+
+    sprite.scale.set(2.2, 0.55, 1);
+    sprite.position.y = 2.42;
+
+    group.add(sprite);
+    worldGroup.add(group);
+
+    const obj = {
+        group,
+        target: new THREE.Vector3(
+            state.x || 0,
+            0,
+            state.z || 0
+        ),
+        yaw: state.yaw || 0,
+        lastSeen: performance.now()
+    };
+
+    remotePlayers.set(id, obj);
+
+    return obj;
+}
+{const group=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.72,4,8),new THREE.MeshStandardMaterial({color:0x39a7d7,roughness:.72}));body.position.y=1.05;group.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),new THREE.MeshStandardMaterial({color:0xc99b7b}));head.position.y=1.68;group.add(head);const gun=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.7),new THREE.MeshStandardMaterial({color:0x202827,metalness:.35}));gun.position.set(.35,1.22,-.3);group.add(gun);const canvas=document.createElement('canvas');canvas.width=256;canvas.height=64;const ctx=canvas.getContext('2d');ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(0,0,256,64);ctx.fillStyle='#fff';ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.fillText(String(state.name||'玩家').slice(0,14),128,42);const tex=new THREE.CanvasTexture(canvas);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sprite.scale.set(2.2,.55,1);sprite.position.y=2.25;group.add(sprite);worldGroup.add(group);const obj={group,target:new THREE.Vector3(state.x||0,0,state.z||0),yaw:state.yaw||0,lastSeen:performance.now()};remotePlayers.set(id,obj);return obj;}
 function receiveRemoteState(st){if(st?.payload)st=st.payload;if(!st||st.id===playerId||!Number.isFinite(st.x)||!Number.isFinite(st.z))return;let r=remotePlayers.get(st.id);if(!r)r=makeRemotePlayer(st.id,st);r.target.set(st.x,0,st.z);r.yaw=Number(st.yaw)||0;r.lastSeen=performance.now();}
 async function joinMultiplayerRoom(){const room=String($('roomCode').value||'').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,16);if(room.length<3){$('roomStatus').textContent='房间号至少3位';return;}if(roomJoined)await leaveMultiplayerRoom();try{$('roomStatus').textContent='正在连接…';realtimeClient=realtimeClient||createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{realtime:{params:{eventsPerSecond:15}}});realtimeChannel=realtimeClient.channel('ultimate-breakout-'+room+'-'+selectedMap,{config:{broadcast:{self:false,ack:false},presence:{key:playerId}}});realtimeChannel.on('broadcast',{event:'player-state'},({payload})=>receiveRemoteState(payload));
  for(const ev of ['enemy-snapshot','player-hit','enemy-health','enemy-killed','enemy-shot','enemy-grenade','match-state','match-over','player-damage'])realtimeChannel.on('broadcast',{event:ev},({payload})=>receiveRoomEvent(ev,payload));realtimeChannel.on('broadcast',{event:'player-left'},({payload})=>{const r=remotePlayers.get(payload?.id);if(r){worldGroup.remove(r.group);remotePlayers.delete(payload.id);}});realtimeChannel.on('presence',{event:'sync'},()=>{Object.values(realtimeChannel.presenceState()).flat().forEach(v=>receiveRemoteState(v));});realtimeChannel.subscribe(async status=>{if(status==='SUBSCRIBED'){roomJoined=true;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.35));renderer.setSize(mount.clientWidth||720,(mount.clientWidth||720)*460/720);$('roomStatus').textContent='已加入 '+room+' · '+MAPS[selectedMap].name;$('joinRoomBtn').disabled=true;$('leaveRoomBtn').disabled=false;await realtimeChannel.track({id:playerId,name:playerName,x:camera.position.x,z:camera.position.z,yaw:camera.rotation.y,hp});}else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status))$('roomStatus').textContent='连接失败：请检查 Supabase Realtime';});}catch(err){console.error(err);$('roomStatus').textContent='连接失败：'+(err.message||'网络错误');}}
