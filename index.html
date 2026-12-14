@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101918">
-<title>终极突围 3D 第一人称版</title>
+<title>终极突围 3D 第一人称版 · 高清画质升级</title>
 <style>
 *{box-sizing:border-box;-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent}
 html,body,canvas,button,#gamebox,#shop,.item,.stat{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
@@ -117,7 +117,7 @@ canvas{display:block;width:100%;border:2px solid #63776b;border-radius:9px;touch
  </div>
  <div class="gameActionControls">
   <button id="fire">🔫 开火</button>
-  <button id="reload">🔄 换弹</button>
+    <button id="reload">🔄 换弹</button>
   <button id="useMed">❤️ 医疗包</button>
   <button id="useGrenade">💣 手雷</button>
  </div>
@@ -136,13 +136,14 @@ canvas{display:block;width:100%;border:2px solid #63776b;border-radius:9px;touch
   <div style="margin-top:12px"><button id="closeShop">关闭军需中心</button></div>
  </section>
 </div>
-<div class="note">已针对 Google Chrome（谷歌浏览器）优化，也兼容较新的 Edge、Firefox、Safari。电脑：W/S前进后退，A/D左右平移，鼠标移动转向，鼠标左键射击，右键开镜，Shift跑，Ctrl蹲下，空格跳跃，R换弹。<br>手机：拖动左侧摇杆移动，滑动游戏画面转向，使用顶部开镜/蹲下/跑/跳按钮，按住开火按钮射击。<br>金币、武器、升级、皮肤和装备会自动保存在当前浏览器。<br>3D视角：W/S前进后退，A/D横向移动，移动鼠标或滑动画面转向。</div>
+<div class="note">已针对 Google Chrome（谷歌浏览器）优化，也兼容较新的 Edge、Firefox、Safari。电脑：W/S前进后退，A/D左右平移，鼠标移动转向，鼠标左键射击，右键开镜，Shift跑，Ctrl蹲下，空格跳跃，R换弹。手机：拖动左侧摇杆移动，滑动游戏画面转向，使用顶部开镜/蹲下/跑/跳按钮，按住开火按钮射击。金币、武器、升级、皮肤和装备会自动保存在当前浏览器。3D视角：W/S前进后退，A/D横向移动，移动鼠标或滑动画面转向。高清升级：更高渲染倍率、2048阴影贴图、材质微表面凹凸细节和增强光照；多人房间自动降低渲染倍率以保持流畅。</div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.91.1/+esm';
 'use strict';
 const $=id=>document.getElementById(id);
 const SAVE_KEY='ultimate_breakout_save_v2';
+const GAME_VERSION='HD-1.0';
 const SUPABASE_URL='https://nrwyfarftomaddvswdpt.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_h5z8nnz-Dw7WyA_iGd_Bwg_l0_49q5K';
 const ONLINE_BOARD_READY=SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20;
@@ -160,7 +161,7 @@ let playerName='游客',selectedMap='training',score=0,hp=100,coins=0,totalEarne
 let owned={pistol:true},weaponLevels={pistol:1,ak:1,m4:1,sniper:1,shotgun:1,lmg:1,smg:1,rail:1},ownedSkins={default:true},ownedGear={},equipped={};
 let running=false,shopOpen=false,reloading=false,fireHeld=false,lastShot=0,lastTime=0,spawnTimer=0,keys={},stick={x:0,y:0};
 let scoped=false,crouched=false,sprinting=false,jumpVelocity=0,groundY=1.7,playerHeight=1.7;
-let scene,camera,renderer,clock,worldGroup,weaponGroup,raycaster,playerVelocity= new THREE.Vector3(),enemies=[],projectiles=[],effects=[],muzzleLight,hitMeshes=[];
+let surfaceBump=null,scene,camera,renderer,clock,worldGroup,weaponGroup,raycaster,playerVelocity= new THREE.Vector3(),enemies=[],projectiles=[],effects=[],muzzleLight,hitMeshes=[];
 let realtimeClient=null,realtimeChannel=null,roomJoined=false,roomSendTimer=0,worldSendTimer=0,matchEnded=false;const matchStats=new Map();const playerId=(()=>{try{let v=localStorage.getItem('ultimate_breakout_player_id');if(!v){v='p-'+Math.random().toString(36).slice(2,11);localStorage.setItem('ultimate_breakout_player_id',v);}return v;}catch(e){return 'p-'+Math.random().toString(36).slice(2,11);}})();const remotePlayers=new Map();
 const gameBox=$('gamebox');
 $('game').remove();
@@ -168,12 +169,23 @@ const mount=document.createElement('div');mount.id='threeGame';mount.style.cssTe
 $('overlay').before(mount);
 function init3D(){
  scene=new THREE.Scene();scene.background=new THREE.Color(MAPS[selectedMap].sky);scene.fog=new THREE.Fog(MAPS[selectedMap].sky,24,78);
- camera=new THREE.PerspectiveCamera(76,720/460,.08,140);camera.position.set(0,1.7,9);camera.rotation.order='YXZ';scene.add(camera);
- renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.85));renderer.setSize(mount.clientWidth||720,(mount.clientWidth||720)*460/720);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.physicallyCorrectLights=true;mount.appendChild(renderer.domElement);
- scene.add(new THREE.HemisphereLight(0xd8edff,0x766044,2.1));const sun=new THREE.DirectionalLight(0xffedcf,2.4);sun.position.set(-12,22,10);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-82;sun.shadow.camera.right=82;sun.shadow.camera.top=82;sun.shadow.camera.bottom=-82;sun.shadow.bias=-0.00018;scene.add(sun);
+ camera=new THREE.PerspectiveCamera(76,720/460,.08,140);camera.position.set(0,1.7,9);camera.rotation.order='YXZ';scene.add(camera); // 关键：相机必须加入场景树，作为子对象的枪模才会被渲染
+ // 高清渲染：桌面最高2倍，移动设备最高1.7倍，联机时自动降至1.35倍减轻GPU压力。
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance',stencil:false,depth:true});
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,window.matchMedia('(max-width: 760px)').matches?1.7:2));
+ renderer.setSize(mount.clientWidth||720,(mount.clientWidth||720)*460/720);
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+ renderer.setClearColor(MAPS[selectedMap].sky,1);mount.appendChild(renderer.domElement);
+ surfaceBump=makeSurfaceBump();
+ scene.add(new THREE.HemisphereLight(0xdceeff,0x74634e,2.25));
+ const sun=new THREE.DirectionalLight(0xffedcf,2.65);sun.position.set(-12,24,10);sun.castShadow=true;
+ sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-76;sun.shadow.camera.right=76;sun.shadow.camera.top=76;sun.shadow.camera.bottom=-76;
+ sun.shadow.camera.near=.5;sun.shadow.camera.far=120;sun.shadow.bias=-0.00012;sun.shadow.normalBias=.025;sun.shadow.radius=3;scene.add(sun);
+ const fill=new THREE.DirectionalLight(0xa8cfff,.55);fill.position.set(18,10,-16);scene.add(fill);
  worldGroup=new THREE.Group();scene.add(worldGroup);raycaster=new THREE.Raycaster();clock=new THREE.Clock();
  buildWorld();buildWeapon();
- const resize=()=>{const w=mount.clientWidth||720,h=w*460/720;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};new ResizeObserver(resize).observe(mount);
+ const resize=()=>{const w=mount.clientWidth||720,h=w*460/720;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,roomJoined?1.35:(window.matchMedia('(max-width: 760px)').matches?1.7:2)));renderer.setSize(w,h);};new ResizeObserver(resize).observe(mount);window.addEventListener('orientationchange',()=>setTimeout(resize,180));
  renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
  renderer.domElement.addEventListener('pointerdown',e=>{if(!running||shopOpen)return;if(e.pointerType==='mouse'){if(e.button===2){setScope(true);return;}renderer.domElement.requestPointerLock?.();shoot();}});
  window.addEventListener('pointerup',e=>{if(e.pointerType==='mouse'&&e.button===2)setScope(false);});
@@ -181,42 +193,63 @@ function init3D(){
  renderer.domElement.addEventListener('pointerup',()=>{});
  animate();
 }
-function mat(color,roughness=.8,metalness=0){return new THREE.MeshStandardMaterial({color,roughness,metalness});}
+function makeSurfaceBump(){
+ const c=document.createElement('canvas');c.width=c.height=512;const ctx=c.getContext('2d');
+ const img=ctx.createImageData(512,512);
+ let seed=73421;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<img.data.length;i+=4){const n=105+Math.floor(rand()*75);img.data[i]=img.data[i+1]=img.data[i+2]=n;img.data[i+3]=255;}
+ ctx.putImageData(img,0,0);
+ for(let i=0;i<900;i++){ctx.strokeStyle=`rgba(25,25,25,${rand()*.16})`;ctx.lineWidth=.5+rand()*1.8;ctx.beginPath();const x=rand()*512,y=rand()*512;ctx.moveTo(x,y);ctx.lineTo(x+(rand()-.5)*18,y+(rand()-.5)*18);ctx.stroke();}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2.5,2.5);t.anisotropy=Math.min(8,renderer?.capabilities?.getMaxAnisotropy?.()||4);t.needsUpdate=true;return t;
+}
+function mat(color,roughness=.8,metalness=0){return new THREE.MeshStandardMaterial({color,roughness,metalness,bumpMap:surfaceBump||null,bumpScale:.035});}
 function box(parent,x,y,z,sx,sy,sz,color,opts={}){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color,opts.roughness??.8,opts.metalness??0));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
 function buildWorld(){
  while(worldGroup.children.length)worldGroup.remove(worldGroup.children[0]);hitMeshes=[];
  const cfg=MAPS[selectedMap];scene.background.setHex(cfg.sky);scene.fog.color.setHex(cfg.sky);
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(144,144),mat(cfg.ground));floor.rotation.x=-Math.PI/2;floor.position.y=0;floor.receiveShadow=true;worldGroup.add(floor);
+ const floorMat=mat(cfg.ground,.98,0);floorMat.bumpScale=.075;const floor=new THREE.Mesh(new THREE.PlaneGeometry(144,144),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=0;floor.receiveShadow=true;worldGroup.add(floor);
  const grid=new THREE.GridHelper(144,72,0x5b5949,0x8a826d);grid.position.y=.012;worldGroup.add(grid);
+ // 四周实体墙体
  const walls=[[0,4,-70,144,8,1],[0,4,70,144,8,1],[-70,4,0,1,8,144],[70,4,0,1,8,144]];
  walls.forEach(a=>{const m=box(worldGroup,...a.slice(0,6),cfg.wall);hitMeshes.push(m);});
+ // 掩体、建筑与高低错落的实体结构
  const layout=MAP_LAYOUTS[selectedMap]||MAP_LAYOUTS.training;const blocks=layout.blocks;
- blocks.forEach((a,i)=>{const m=box(worldGroup,...a,cfg.wall+(i%2?0x080808:0),{roughness:.92});hitMeshes.push(m);box(worldGroup,a[0],a[1]+a[4]/2+.04,a[2],a[3],.08,a[5],0x39443d);});
+ blocks.forEach((a,i)=>{const m=box(worldGroup,...a,cfg.wall+(i%2?0x080808:0),{roughness:.92});hitMeshes.push(m);const trim=box(worldGroup,a[0],a[1]+a[4]/2+.04,a[2],a[3],.08,a[5],0x39443d);});
+ // 可进入感更强的建筑群：外墙、屋顶和门洞两侧结构，建筑作为实体障碍。
  const buildings=layout.buildings;
  buildings.forEach((b,i)=>{const [x,y,z,w,h,d]=b;const wallColor=[0x77766b,0x666e75,0x8a765d,0x59675f,0x777d83][i];
-  const wallsInBuilding=[[x,y,z-d/2,w,h,.55],[x-w/2,y,z,.55,h,d],[x+w/2,y,z,.55,h,d],[x-w/2+1.7,y,z+d/2,w/2-1.7,h,.55],[x+w/2-1.7,y,z+d/2,w/2-1.7,h,.55]];
+  const wallsInBuilding=[
+   [x,y,z-d/2,w,h,.55], [x-w/2,y,z,.55,h,d], [x+w/2,y,z,.55,h,d],
+   [x-w/2+1.7,y,z+d/2,w/2-1.7,h,.55], [x+w/2-1.7,y,z+d/2,w/2-1.7,h,.55]
+  ];
   wallsInBuilding.forEach(a=>{const m=box(worldGroup,...a,wallColor);hitMeshes.push(m);});
   box(worldGroup,x,y+h/2,z,w+.5,.35,d+.5,0x343d3a);
+  // 南侧中央留出入口，门柱作为实体碰撞体。
   const p1=box(worldGroup,x-2.05,1.5,z+d/2,0.55,3,.65,0x4c514a),p2=box(worldGroup,x+2.05,1.5,z+d/2,0.55,3,.65,0x4c514a);hitMeshes.push(p1,p2);
  });
- const roadMat=mat(0x454b4b,.96),sideMat=mat(0xaaa394,.9),markMat=new THREE.MeshStandardMaterial({color:0xd8c99b,roughness:.85});
+ // 道路、路缘与分区地表：用不同粗糙度和色块强化地图层次。
+ const roadMat=mat(0x454b4b,.98),sideMat=mat(0xaaa394,.9),markMat=new THREE.MeshStandardMaterial({color:0xd8c99b,roughness:.85});
  const road=new THREE.Mesh(new THREE.PlaneGeometry(13,138),roadMat);road.rotation.x=-Math.PI/2;road.position.set(0,.018,0);road.receiveShadow=true;worldGroup.add(road);
  for(const x of [-6.8,6.8]){const curb=new THREE.Mesh(new THREE.BoxGeometry(.28,.16,138),sideMat);curb.position.set(x,.08,0);curb.receiveShadow=true;worldGroup.add(curb);}
  for(let z=-64;z<=64;z+=9){const dash=new THREE.Mesh(new THREE.BoxGeometry(.16,.025,4.2),markMat);dash.position.set(0,.04,z);worldGroup.add(dash);}
- buildings.forEach((b,i)=>{const [x,y,z,w,h,d]=b;const glass=new THREE.MeshStandardMaterial({color:[0x8eb7c2,0x9bb4bb,0x657f89][i%3],metalness:.32,roughness:.22,emissive:0x172a30,emissiveIntensity:.22});
+ // 建筑外立面：窗框、玻璃、空调机组、雨棚、门框和屋顶设备。
+ buildings.forEach((b,i)=>{const [x,y,z,w,h,d]=b;const glass=new THREE.MeshStandardMaterial({color:[0x8eb7c2,0x9bb4bb,0x657f89][i%3],metalness:.42,roughness:.16,emissive:0x172a30,emissiveIntensity:.28});
   for(let row=0;row<2;row++)for(let col=0;col<3;col++){
    const wx=x-w/2+2.2+col*((w-4.4)/2),wy=1.7+row*2.35;
-   const pane=new THREE.Mesh(new THREE.BoxGeometry(1.35,1.05,.075),glass);pane.position.set(wx,wy,z+d/2+.34);worldGroup.add(pane);
-   box(worldGroup,wx,wy,z+d/2+.39,1.52,1.22,.08,0x343c3d,{roughness:.55,metalness:.25});
+     const pane=new THREE.Mesh(new THREE.BoxGeometry(1.35,1.05,.075),glass);pane.position.set(wx,wy,z+d/2+.34);worldGroup.add(pane);
+   const frame=box(worldGroup,wx,wy, z+d/2+.39,1.52,1.22,.08,0x343c3d,{roughness:.55,metalness:.25});
+   // 玻璃覆盖在窗框前方，保持窗户有明显深度。
    pane.position.z=z+d/2+.445;pane.renderOrder=2;
-   box(worldGroup,wx,wy,z+d/2+.49,.055,1.12,.035,0x313b3b);
+   const mullion=box(worldGroup,wx,wy,z+d/2+.49,.055,1.12,.035,0x313b3b);mullion.castShadow=false;
   }
   const awning=box(worldGroup,x,2.65,z+d/2+.8,4.8,.16,1.25,0x8a6545);awning.rotation.x=-.08;
   for(const side of [-1,1]){const ac=box(worldGroup,x+side*(w*.34),h+.25,z,1.15,.7,.9,0x929b99);ac.position.y=h+.45;const fan=new THREE.Mesh(new THREE.CylinderGeometry(.26,.26,.08,16),mat(0x424c4c,.5,.45));fan.rotation.x=Math.PI/2;fan.position.set(ac.position.x,h+.45,z+.48);worldGroup.add(fan);}
   const roofVent=box(worldGroup,x-w*.22,h+.35,z-d*.18,1.2,.7,1.1,0x59625e);roofVent.position.y=h+.55;
  });
- function addCar(x,z,angle=0){const car=new THREE.Group();car.position.set(x,0,z);car.rotation.y=angle;box(car,0,.62,0,2.15,.72,4.1,0x58645f,{roughness:.55,metalness:.35});box(car,0,1.2,-.25,1.72,.72,2.05,0x34474b,{roughness:.28,metalness:.3});for(const side of [-1,1])for(const zz of [-1.35,1.35]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,16),mat(0x171b1b,.9));wheel.rotation.z=Math.PI/2;wheel.position.set(side*1.08,.38,zz);car.add(wheel);}box(car,0,.42,2.08,2.18,.22,.18,0x9a9b8d,{metalness:.55});worldGroup.add(car);}
+ // 路边废弃车辆与货箱，增加尺度参照和掩体层次。
+ function addCar(x,z,angle=0){const car=new THREE.Group();car.position.set(x,0,z);car.rotation.y=angle;const body=box(car,0,.62,0,2.15,.72,4.1,0x58645f,{roughness:.55,metalness:.35});const cabin=box(car,0,1.2,-.25,1.72,.72,2.05,0x34474b,{roughness:.28,metalness:.3});cabin.material=mat(0x34474b,.28,.3);for(const side of [-1,1])for(const zz of [-1.35,1.35]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,16),mat(0x171b1b,.9));wheel.rotation.z=Math.PI/2;wheel.position.set(side*1.08,.38,zz);car.add(wheel);}const bumper=box(car,0,.42,2.08,2.18,.22,.18,0x9a9b8d,{metalness:.55});worldGroup.add(car);}
  addCar(-10,-34,.25);addCar(11,35,-.4);addCar(54,-20,Math.PI/2);
+ // 岩石、灌木和枯草采用固定分布，避免每次重建地图时位置跳动。
  let seed=selectedMap==='desert'?921:selectedMap==='snow'?472:selectedMap==='city'?735:183;
  const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
  for(let i=0;i<115;i++){const x=(rand()-.5)*128,z=(rand()-.5)*128;if(Math.abs(x)<9||isNaN(x))continue;let near=false;for(const b of buildings){if(Math.abs(x-b[0])<b[3]/2+3&&Math.abs(z-b[2])<b[5]/2+3){near=true;break;}}if(near)continue;
@@ -225,23 +258,29 @@ function buildWorld(){
   else if(selectedMap==='city'){const rubble=new THREE.Mesh(new THREE.DodecahedronGeometry(.22+rand()*.45,0),mat(0x626866,.96));rubble.position.set(x,.18,z);rubble.rotation.set(rand(),rand(),rand());rubble.castShadow=true;worldGroup.add(rubble);}
   else {const bush=new THREE.Mesh(new THREE.IcosahedronGeometry(.35+rand()*.35,1),mat(0x405c3e,.98));bush.position.set(x,.35,z);bush.scale.y=.7;bush.castShadow=true;worldGroup.add(bush);}
  }
- for(let i=-2;i<=2;i++)box(worldGroup,i*4,.025,0,.055,.03,44,0xd0bd83);
+ // 地面标识与灯光柱
+ for(let i=-2;i<=2;i++){const line=box(worldGroup,i*4,.025,0,.055,.03,44,0xd0bd83);line.material.transparent=true;line.material.opacity=.35;}
  for(const p of [[-18,0,-18],[18,0,-18],[-18,0,18],[18,0,18]]){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,4,8),mat(0x454e4a));pole.position.set(p[0],2,p[2]);worldGroup.add(pole);const lamp=new THREE.PointLight(0xffd59a,13,12);lamp.position.set(p[0],4.2,p[2]);worldGroup.add(lamp);}
 }
 function buildWeapon(){
+ // 第一人称枪模直接挂在已加入 scene 的 camera 上，确保始终渲染在视野内。
  if(weaponGroup&&weaponGroup.parent)weaponGroup.parent.remove(weaponGroup);
  weaponGroup=new THREE.Group();weaponGroup.name='firstPersonWeapon';
  weaponGroup.position.set(.42,-.36,-.78);weaponGroup.rotation.set(0,0,0);weaponGroup.scale.set(1.18,1.18,1.18);
  const makeMat=(color,metalness=.35,emissive=0)=>new THREE.MeshStandardMaterial({color,metalness,roughness:.38,emissive,emissiveIntensity:.18,depthTest:false,depthWrite:false});
  const black=makeMat(0x202723,.65),steel=makeMat(0x9aa5a0,.85),rubber=makeMat(0x453b30,.05),gold=makeMat(0xb58a39,.6),glow=makeMat(0x5b7770,.35,0x203b35);
  const part=(geo,material,pos,rot)=>{const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(rot)m.rotation.set(...rot);m.renderOrder=999;m.frustumCulled=false;weaponGroup.add(m);return m;};
+ // 枪托与机匣
  part(new THREE.BoxGeometry(.24,.19,.48),black,[0,0,.02]);
  part(new THREE.BoxGeometry(.16,.15,.25),rubber,[0,-.015,.31]);
+ // 枪管朝向视线前方（局部 -Z）
  part(new THREE.CylinderGeometry(.045,.052,.68,16),steel,[0,.035,-.48],[Math.PI/2,0,0]);
  part(new THREE.CylinderGeometry(.065,.065,.09,16),black,[0,.035,-.83],[Math.PI/2,0,0]);
+ // 护木、握把、弹匣
  part(new THREE.BoxGeometry(.18,.15,.36),black,[0,-.005,-.40]);
  part(new THREE.BoxGeometry(.13,.27,.16),rubber,[0,-.20,.02],[-.16,0,0]);
  part(new THREE.BoxGeometry(.15,.28,.13),black,[0,-.25,-.18],[.08,0,0]);
+ // 瞄准器、导轨和金属装饰
  part(new THREE.BoxGeometry(.08,.12,.09),steel,[0,.145,-.23]);
  part(new THREE.BoxGeometry(.17,.035,.25),gold,[0,.115,-.43]);
  part(new THREE.BoxGeometry(.055,.045,.12),glow,[0,.16,-.48]);
@@ -249,7 +288,7 @@ function buildWeapon(){
  const muzzle=new THREE.PointLight(0xff9b35,0,3);muzzle.position.set(0,.03,-.9);weaponGroup.add(muzzle);muzzleLight=muzzle;
  camera.add(weaponGroup);weaponGroup.visible=true;camera.updateMatrixWorld(true);
 }
-// XZ 平面圆形碰撞：避免旧逻辑漏判墙体。
+// XZ 平面圆形碰撞：不再把 3D 包围盒的 Y 轴也缩小，避免旧逻辑漏判。
 function isBlockedXZ(x,z,radius=.38){
  if(x < -69.1+radius || x > 69.1-radius || z < -69.1+radius || z > 69.1-radius)return true;
  for(const m of hitMeshes){
@@ -259,7 +298,17 @@ function isBlockedXZ(x,z,radius=.38){
  }
  return false;
 }
+// 统一的墙体射线检测：使用 Box3/AABB，不依赖 Mesh 的三角面朝向，避免高速子弹漏检。
+function getWallHitDistance(origin,direction,maxDistance=Infinity){
+ const ray=new THREE.Ray(origin,direction.clone().normalize());let nearest=Infinity;
+ for(const mesh of hitMeshes){
+  const bounds=new THREE.Box3().setFromObject(mesh);const point=new THREE.Vector3();
+  if(ray.intersectBox(bounds,point)){const distance=point.distanceTo(origin);if(distance>=0.001&&distance<=maxDistance&&distance<nearest)nearest=distance;}
+ }
+ return nearest;
+}
 function moveWithCollision(obj,dx,dz,radius=.42,actor=null){
+ // 分轴圆形角色碰撞：同时检测墙体、掩体、其他敌人和玩家。
  const blocked=(x,z)=>{
   if(isBlockedXZ(x,z,radius))return true;
   if(obj!==camera){
@@ -292,26 +341,23 @@ function createEnemy(options={}){
  const g=new THREE.Group();
  const armor=mat(0x394943,.72,.22),vestMat=mat(0x6c4036,.82,.08),dark=mat(0x202827,.58,.32),rubber=mat(0x171d1c,.95),skinmat=mat(0xa9785d,.82),metal=mat(0x89918a,.35,.72),cloth=mat(0x303b36,.95),glow=mat(0xc65b36,.38,.25);
  const part=(geo,m,x,y,z,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=true;o.receiveShadow=true;g.add(o);return o;};
+ // 躯干、防弹背心与分层护甲
  part(new THREE.CapsuleGeometry(.31,.55,5,10),armor,0,1.2,0);
  part(new THREE.BoxGeometry(.72,.52,.43),vestMat,0,1.28,-.015);
  part(new THREE.BoxGeometry(.54,.13,.46),dark,0,1.53,-.02);
  part(new THREE.BoxGeometry(.18,.38,.045),metal,0,1.25,.22);
- for(const side of [-1,1]){
-  part(new THREE.SphereGeometry(.19,12,10),armor,side*.39,1.43,0,0,0,side*.18);
-  part(new THREE.BoxGeometry(.2,.25,.13),dark,side*.25,1.12,.225);
-  part(new THREE.BoxGeometry(.12,.12,.08),glow,side*.25,1.12,.3);
- }
+ for(const side of [-1,1]){part(new THREE.SphereGeometry(.19,12,10),armor,side*.39,1.43,0,0,0,side*.18);part(new THREE.BoxGeometry(.2,.25,.13),dark,side*.25,1.12,.225);part(new THREE.BoxGeometry(.12,.12,.08),glow,side*.25,1.12,.3);}
+ // 背包、肩带、腰带和弹匣包
  part(new THREE.BoxGeometry(.48,.62,.24),cloth,0,1.25,-.31);
  part(new THREE.BoxGeometry(.5,.12,.26),dark,0,.88,0);
- for(const side of [-1,1]){
-  part(new THREE.BoxGeometry(.13,.28,.12),vestMat,side*.42,.98,-.01);
-  part(new THREE.BoxGeometry(.11,.25,.09),dark,side*.33,1.0,.25);
- }
+ for(const side of [-1,1]){part(new THREE.BoxGeometry(.13,.28,.12),vestMat,side*.42,.98,-.01);part(new THREE.BoxGeometry(.11,.25,.09),dark,side*.33,1.0,.25);}
+ // 头部、面罩、护目镜和头盔
  part(new THREE.SphereGeometry(.235,20,16),skinmat,0,1.86,0);
  part(new THREE.SphereGeometry(.26,20,12,0,Math.PI*2,0,Math.PI*.62),dark,0,1.94,0);
  part(new THREE.BoxGeometry(.34,.105,.08),metal,0,1.91,.215);
  part(new THREE.BoxGeometry(.3,.095,.055),dark,0,1.78,.21);
  part(new THREE.BoxGeometry(.12,.06,.045),glow,-.075,1.91,.26);
+ // 四肢分段，使用胶囊关节减少方块人观感
  for(const side of [-1,1]){
   part(new THREE.CapsuleGeometry(.105,.38,4,8),armor,side*.48,1.12,0,0,0,side*.12);
   part(new THREE.SphereGeometry(.115,12,10),dark,side*.51,.87,.02);
@@ -319,79 +365,33 @@ function createEnemy(options={}){
   part(new THREE.BoxGeometry(.25,.16,.38),rubber,side*.2,.12,.055);
   part(new THREE.BoxGeometry(.28,.13,.31),dark,side*.2,.48,.02);
  }
+ // 腰间工具、胸前弹匣与识别标记
  for(let i=0;i<3;i++)part(new THREE.BoxGeometry(.11,.19,.12),dark,(i-1)*.16,1.02,.25);
  part(new THREE.BoxGeometry(.16,.12,.035),glow,.19,1.42,.25);
- const enemyWeaponDefs=[
-  {id:'rifle',name:'突击步枪',body:.62,barrel:.62,damage:7,rate:.82,speed:36},
-  {id:'smg',name:'冲锋枪',body:.43,barrel:.34,damage:4.5,rate:.34,speed:30},
-  {id:'sniper',name:'狙击枪',body:.78,barrel:.92,damage:16,rate:1.75,speed:54},
-  {id:'lmg',name:'轻机枪',body:.72,barrel:.7,damage:5.5,rate:.58,speed:33}
- ];
+ // 随机敌方枪械：步枪、冲锋枪、狙击枪、轻机枪，外观和射击参数不同。
+ const enemyWeaponDefs=[{id:'rifle',name:'突击步枪',body:.62,barrel:.62,damage:7,rate:.82,speed:36},{id:'smg',name:'冲锋枪',body:.43,barrel:.34,damage:4.5,rate:.34,speed:30},{id:'sniper',name:'狙击枪',body:.78,barrel:.92,damage:16,rate:1.75,speed:54},{id:'lmg',name:'轻机枪',body:.72,barrel:.7,damage:5.5,rate:.58,speed:33}];
  const weaponDef=enemyWeaponDefs.find(w=>w.id===options.weaponType)||enemyWeaponDefs[Math.floor(Math.random()*enemyWeaponDefs.length)],enemyGun=new THREE.Group();
- const gunBody=new THREE.Mesh(new THREE.BoxGeometry(.13,.14,weaponDef.body),dark);
- gunBody.position.set(.43,1.12,-.34);enemyGun.add(gunBody);
- const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.027,.027,weaponDef.barrel,10),metal);
- barrel.rotation.x=Math.PI/2;
- barrel.position.set(.43,1.15,-.34-weaponDef.body*.5-weaponDef.barrel*.5+.02);
- enemyGun.add(barrel);
- const mag=new THREE.Mesh(new THREE.BoxGeometry(.095,.23,.13),rubber);
- mag.position.set(.43,.94,-.28);enemyGun.add(mag);
- const stock=new THREE.Mesh(new THREE.BoxGeometry(.13,.12,.2),vestMat);
- stock.position.set(.43,1.12,-.34+weaponDef.body*.52);enemyGun.add(stock);
- const sight=new THREE.Mesh(new THREE.BoxGeometry(.07,.07,.13),metal);
- sight.position.set(.43,1.22,-.36);enemyGun.add(sight);g.add(enemyGun);
- const spawn=Number.isFinite(options.x)&&Number.isFinite(options.z)?{x:options.x,z:options.z}:findEnemySpawn();
- g.position.set(spawn.x,0,spawn.z);g.rotation.y=Number(options.yaw)||0;worldGroup.add(g);
- const enemy={
-  id:options.id||('e-'+playerId+'-'+Math.random().toString(36).slice(2,9)),
-  group:g,gun:enemyGun,weaponType:weaponDef.id,weaponName:weaponDef.name,weaponDef,
-  hp:Number.isFinite(options.hp)?options.hp:100,maxHp:100,
-  speed:1.3+Math.random()*.6,shoot:.25+Math.random()*.45,
-  grenadeCooldown:3+Math.random()*4,alive:true,remoteControlled:!!options.remote,
-  think:0,waypoint:null,collider:new THREE.Box3()
- };
- updateEnemyCollider(enemy);enemies.push(enemy);return enemy;
+ const gunBody=new THREE.Mesh(new THREE.BoxGeometry(.13,.14,weaponDef.body),dark);gunBody.position.set(.43,1.12,-.34);enemyGun.add(gunBody);
+ const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.027,.027,weaponDef.barrel,10),metal);barrel.rotation.x=Math.PI/2;barrel.position.set(.43,1.15,-.34-weaponDef.body*.5-weaponDef.barrel*.5+.02);enemyGun.add(barrel);
+ const mag=new THREE.Mesh(new THREE.BoxGeometry(.095,.23,.13),rubber);mag.position.set(.43,.94,-.28);enemyGun.add(mag);
+ const stock=new THREE.Mesh(new THREE.BoxGeometry(.13,.12,.2),vestMat);stock.position.set(.43,1.12,-.34+weaponDef.body*.52);enemyGun.add(stock);
+ const sight=new THREE.Mesh(new THREE.BoxGeometry(.07,.07,.13),metal);sight.position.set(.43,1.22,-.36);enemyGun.add(sight);g.add(enemyGun);
+ const spawn=Number.isFinite(options.x)&&Number.isFinite(options.z)?{x:options.x,z:options.z}:findEnemySpawn();g.position.set(spawn.x,0,spawn.z);g.rotation.y=Number(options.yaw)||0;worldGroup.add(g);
+ const enemy={id:options.id||('e-'+playerId+'-'+Math.random().toString(36).slice(2,9)),group:g,gun:enemyGun,weaponType:weaponDef.id,weaponName:weaponDef.name,weaponDef,hp:Number.isFinite(options.hp)?options.hp:100,maxHp:100,speed:1.3+Math.random()*.6,shoot:.25+Math.random()*.45,grenadeCooldown:3+Math.random()*4,alive:true,remoteControlled:!!options.remote,think:0,waypoint:null,collider:new THREE.Box3()};updateEnemyCollider(enemy);enemies.push(enemy);return enemy;
 }
-function buildProjectile(pos,dir,enemy=false){
- const mesh=new THREE.Mesh(new THREE.SphereGeometry(enemy?.075:.045,8,8),mat(enemy?0xff553d:0xffdf91,.3,.4));
- mesh.position.copy(pos);worldGroup.add(mesh);
- projectiles.push({
-  mesh,vel:dir.clone().multiplyScalar(enemy?15:75),life:enemy?3:1.5,enemy,
-  damage:enemy?9:weaponBase[weapon].damage*(1+((weaponLevels[weapon]||1)-1)*.35)
- });
-}
+function buildProjectile(pos,dir,enemy=false){const mesh=new THREE.Mesh(new THREE.SphereGeometry(enemy?.075:.045,8,8),mat(enemy?0xff553d:0xffdf91,.3,.4));mesh.position.copy(pos);worldGroup.add(mesh);projectiles.push({mesh,vel:dir.clone().multiplyScalar(enemy?15:75),life:enemy?3:1.5,enemy,damage:enemy?9:weaponBase[weapon].damage*(1+((weaponLevels[weapon]||1)-1)*.35)});}
 function buildEnemyBullet(pos,dir,def={},broadcast=true){
- const speed=def.speed||36,damage=def.damage||6;
- const mesh=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),new THREE.MeshBasicMaterial({color:def.color||0xffb34d}));
- mesh.position.copy(pos);worldGroup.add(mesh);
- const glow=new THREE.PointLight(0xff6a24,1.35,2);mesh.add(glow);
- const trail=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.52,6),new THREE.MeshBasicMaterial({color:0xff9a45,transparent:true,opacity:.5}));
- trail.rotation.x=Math.PI/2;trail.position.z=.27;mesh.add(trail);
- projectiles.push({mesh,vel:dir.clone().normalize().multiplyScalar(speed),life:2.3,enemy:true,damage});
- if(broadcast&&roomJoined&&isRoomHost())sendRoomEvent('enemy-shot',{
-  x:pos.x,y:pos.y,z:pos.z,dx:dir.x,dy:dir.y,dz:dir.z,speed,damage,color:def.color||0xffb34d
- });
-}
-// 爆炸视线检测：墙体或建筑挡在爆炸点与玩家之间时，爆炸伤害降低50%。
-function explosionWallFactor(origin,target){
- const delta=target.clone().sub(origin);const distance=delta.length();
- if(distance<.12)return 1;
- raycaster.set(origin,delta.normalize());raycaster.near=.06;raycaster.far=Math.max(.06,distance-.12);
- const hits=raycaster.intersectObjects(hitMeshes,false);
- return hits.length?.5:1;
+ const speed=def.speed||36,damage=def.damage||6;const mesh=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),new THREE.MeshBasicMaterial({color:def.color||0xffb34d}));mesh.position.copy(pos);worldGroup.add(mesh);
+ const glow=new THREE.PointLight(0xff6a24,1.35,2);mesh.add(glow);const trail=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.52,6),new THREE.MeshBasicMaterial({color:0xff9a45,transparent:true,opacity:.5}));trail.rotation.x=Math.PI/2;trail.position.z=.27;mesh.add(trail);
+ projectiles.push({mesh,vel:dir.clone().normalize().multiplyScalar(speed),life:2.3,enemy:true,damage});if(broadcast&&roomJoined&&isRoomHost())sendRoomEvent('enemy-shot',{x:pos.x,y:pos.y,z:pos.z,dx:dir.x,dy:dir.y,dz:dir.z,speed,damage,color:def.color||0xffb34d});
 }
 function createExplosion(position){
  const group=new THREE.Group();group.position.copy(position);worldGroup.add(group);
- const core=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMaterial({color:0xffe28a,transparent:true,opacity:.95,depthWrite:false}));
- group.add(core);
- const fire=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMaterial({color:0xff6426,transparent:true,opacity:.72,depthWrite:false,wireframe:true}));
- group.add(fire);
- const smoke=new THREE.Mesh(new THREE.SphereGeometry(1,12,10),new THREE.MeshBasicMaterial({color:0x34302b,transparent:true,opacity:.28,depthWrite:false}));
- group.add(smoke);
- const ring=new THREE.Mesh(new THREE.TorusGeometry(.55,.045,8,36),new THREE.MeshBasicMaterial({color:0xffbd57,transparent:true,opacity:.85,depthWrite:false}));
- ring.rotation.x=Math.PI/2;ring.position.y=.08;group.add(ring);
- const sparks=[];
- for(let i=0;i<20;i++){
+ const core=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMaterial({color:0xffe28a,transparent:true,opacity:.95,depthWrite:false}));group.add(core);
+ const fire=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMaterial({color:0xff6426,transparent:true,opacity:.72,depthWrite:false,wireframe:true}));group.add(fire);
+ const smoke=new THREE.Mesh(new THREE.SphereGeometry(1,12,10),new THREE.MeshBasicMaterial({color:0x34302b,transparent:true,opacity:.28,depthWrite:false}));group.add(smoke);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.55,.045,8,36),new THREE.MeshBasicMaterial({color:0xffbd57,transparent:true,opacity:.85,depthWrite:false}));ring.rotation.x=Math.PI/2;ring.position.y=.08;group.add(ring);
+ const sparks=[];for(let i=0;i<20;i++){
   const m=new THREE.Mesh(new THREE.SphereGeometry(.055+Math.random()*.045,6,5),new THREE.MeshBasicMaterial({color:i%2?0xffc04a:0xff5722}));
   m.position.set((Math.random()-.5)*.35,(Math.random()-.5)*.35,(Math.random()-.5)*.35);group.add(m);
   sparks.push({mesh:m,velocity:new THREE.Vector3((Math.random()-.5)*7,Math.random()*6,(Math.random()-.5)*7)});
@@ -402,629 +402,194 @@ function createExplosion(position){
 function damageEnemy(e,amount,attacker=playerId){
  if(!e||!e.alive)return;
  e.hp-=amount;
- if(e.hp<=0){
-  e.alive=false;worldGroup.remove(e.group);score+=10;coins+=10;totalEarned+=10;
-  saveGame();updateUI();
-  if(roomJoined&&isRoomHost())sendRoomEvent('enemy-killed',{enemyId:e.id,attacker,score,coins,totalEarned});
- }
+ if(e.hp<=0){e.alive=false;worldGroup.remove(e.group);score+=10;coins+=10;totalEarned+=10;saveGame();updateUI();if(roomJoined&&isRoomHost())sendRoomEvent('enemy-killed',{enemyId:e.id,attacker,score,coins,totalEarned});}
  if(roomJoined&&isRoomHost())sendRoomEvent('enemy-health',{enemyId:e.id,hp:Math.max(0,e.hp),alive:e.alive});
 }
 function shoot(){
  if(!running||shopOpen||reloading||ammo<=0)return;
- const now=performance.now(),w=weaponBase[weapon];
- if(now-lastShot<w.delay)return;
+ const now=performance.now(),w=weaponBase[weapon];if(now-lastShot<w.delay)return;
  lastShot=now;ammo--;updateUI();
  if(muzzleLight){muzzleLight.intensity=22;setTimeout(()=>{if(muzzleLight)muzzleLight.intensity=0;},55);}
  if(weaponGroup){weaponGroup.position.z=-.70;setTimeout(()=>{if(weaponGroup)weaponGroup.position.z=-.78;},75);}
- camera.updateMatrixWorld(true);
- raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
- // 先计算准心射线与墙体的最近交点。
- raycaster.near=.05;raycaster.far=120;
- const wallHits=raycaster.intersectObjects(hitMeshes,false);
- const wallDistance=wallHits.length?wallHits[0].distance:Infinity;
+ // 使用敌人的独立 Box3 碰撞箱判定射击，不再依赖模型网格是否被射线击中。
+ camera.updateMatrixWorld(true);raycaster.setFromCamera(new THREE.Vector2(0,0),camera);raycaster.far=100;
+ const wallDistance=getWallHitDistance(camera.position,raycaster.ray.direction,raycaster.far);
  let nearest=null,nearestDistance=Infinity;
  for(const e of enemies){
-  if(!e.alive)continue;
-  updateEnemyCollider(e);
+  if(!e.alive)continue;updateEnemyCollider(e);
   const hitPoint=new THREE.Vector3();
   if(raycaster.ray.intersectBox(e.collider,hitPoint)){
    const d=hitPoint.distanceTo(camera.position);
-   if(d<nearestDistance){nearest=e;nearestDistance=d;}
+   if(d<nearestDistance&&d<wallDistance){nearest=e;nearestDistance=d;}
   }
  }
- // 敌人必须在墙体前方，墙后的敌人不能被射中。
- if(nearest&&nearestDistance<wallDistance){
-  const amount=w.damage*(1+((weaponLevels[weapon]||1)-1)*.35);
-  if(roomJoined&&!isRoomHost())sendRoomEvent('player-hit',{enemyId:nearest.id,amount,attacker:playerId});
-  else damageEnemy(nearest,amount,playerId);
- }
+ if(nearest){const amount=w.damage*(1+((weaponLevels[weapon]||1)-1)*.35);if(roomJoined&&!isRoomHost())sendRoomEvent('player-hit',{enemyId:nearest.id,amount,attacker:playerId});else damageEnemy(nearest,amount,playerId);}
+
 }
-// ===== 协作战斗同步 =====
-function isRoomHost(){
- if(!roomJoined||!realtimeChannel)return true;
- const ids=[playerId,...Array.from(remotePlayers.keys())].sort();
- return ids[0]===playerId;
+// ===== 协作战斗同步：房主权威管理敌人，房间广播战斗事件 =====
+function isRoomHost(){if(!roomJoined||!realtimeChannel)return true;const ids=[playerId,...Array.from(remotePlayers.keys())].sort();return ids[0]===playerId;}
+function sendRoomEvent(event,payload){if(!roomJoined||!realtimeChannel)return;realtimeChannel.send({type:'broadcast',event,payload:{...payload,from:playerId,at:Date.now()}}).catch(e=>console.warn('room event send failed',e));}
+function receiveEnemySnapshot(payload){const list=Array.isArray(payload)?payload:payload?.enemies;if(typeof payload?.score==='number')score=payload.score;if(typeof payload?.coins==='number')coins=payload.coins;if(!Array.isArray(list))return;const seen=new Set();for(const st of list){if(!st||!st.id)continue;seen.add(st.id);let e=enemies.find(x=>x.id===st.id);if(!e)e=createEnemy({id:st.id,x:st.x,z:st.z,yaw:st.yaw,hp:st.hp,weaponType:st.weaponType,remote:true});e.remoteControlled=true;e.group.position.set(st.x,0,st.z);e.group.rotation.y=st.yaw||0;e.hp=st.hp;e.alive=st.alive!==false;if(!e.alive)worldGroup.remove(e.group);else if(!e.group.parent)worldGroup.add(e.group);updateEnemyCollider(e);}for(const e of enemies){if(e.remoteControlled&&!seen.has(e.id)){worldGroup.remove(e.group);e.alive=false;}}enemies=enemies.filter(e=>e.alive||!e.remoteControlled);}
+function receiveRoomEvent(event,payload){if(!payload||payload.from===playerId)return;
+ if(event==='enemy-snapshot'){receiveEnemySnapshot(payload);updateUI();return;}
+ if(event==='player-hit'&&isRoomHost()){const e=enemies.find(x=>x.id===payload.enemyId&&x.alive&&!x.remoteControlled);if(e)damageEnemy(e,Math.min(150,Math.max(0,Number(payload.amount)||0)),payload.attacker);return;}
+ if(event==='enemy-health'){const e=enemies.find(x=>x.id===payload.enemyId);if(e){e.hp=payload.hp;e.alive=payload.alive;if(!e.alive)worldGroup.remove(e.group);}return;}
+ if(event==='enemy-killed'){const e=enemies.find(x=>x.id===payload.enemyId);if(e){e.alive=false;worldGroup.remove(e.group);}score=Number(payload.score)||score;coins=Number(payload.coins)||coins;totalEarned=Number(payload.totalEarned)||totalEarned;updateUI();return;}
+ if(event==='enemy-shot'){const pos=new THREE.Vector3(payload.x,payload.y,payload.z),dir=new THREE.Vector3(payload.dx,payload.dy,payload.dz).normalize();buildEnemyBullet(pos,dir,{speed:payload.speed,damage:payload.damage,color:payload.color},false);return;}
+ if(event==='enemy-grenade'){const mesh=new THREE.Mesh(new THREE.SphereGeometry(.16,12,10),new THREE.MeshStandardMaterial({color:0xd46a32,emissive:0x6b2108,metalness:.35,roughness:.35}));mesh.position.set(payload.x,payload.y,payload.z);worldGroup.add(mesh);projectiles.push({mesh,vel:new THREE.Vector3(payload.vx,payload.vy,payload.vz),life:payload.life||2.5,enemy:true,grenade:true,fuse:payload.fuse||1.2,damage:payload.damage||26});return;}
+ if(event==='match-state'){score=Number(payload.score)||0;coins=Number(payload.coins)||coins;updateUI();return;}
+ if(event==='match-reset'){return;}
+ if(event==='match-over'){running=false;matchEnded=true;score=Number(payload.score)||score;$('message').textContent='多人比赛结束！最终得分：'+score+'；胜者：'+(payload.winner||'未公布');$('start').textContent='重新开始';$('overlay').style.display='flex';saveGame();return;}
+ if(event==='player-damage'&&payload.target===playerId){hp=Math.max(0,hp-(Number(payload.damage)||0));updateUI();if(hp<=0){hp=0;gameOver();}}
 }
-function sendRoomEvent(event,payload){
- if(!roomJoined||!realtimeChannel)return;
- realtimeChannel.send({type:'broadcast',event,payload:{...payload,from:playerId,at:Date.now()}})
- .catch(e=>console.warn('room event send failed',e));
-}
-function receiveEnemySnapshot(list){
- if(!Array.isArray(list))return;
- const seen=new Set();
- for(const st of list){
-  if(!st||!st.id)continue;
-  seen.add(st.id);
-  let e=enemies.find(x=>x.id===st.id);
-  if(!e)e=createEnemy({id:st.id,x:st.x,z:st.z,yaw:st.yaw,hp:st.hp,weaponType:st.weaponType,remote:true});
-  e.remoteControlled=true;
-  e.group.position.set(st.x,0,st.z);
-  e.group.rotation.y=st.yaw||0;
-  e.hp=st.hp;e.alive=st.alive!==false;
-  if(!e.alive)worldGroup.remove(e.group);
-  else if(!e.group.parent)worldGroup.add(e.group);
-  updateEnemyCollider(e);
- }
- for(const e of enemies){
-  if(e.remoteControlled&&!seen.has(e.id)){
-   worldGroup.remove(e.group);e.alive=false;
-  }
- }
- enemies=enemies.filter(e=>e.alive||!e.remoteControlled);
-}
-function receiveRoomEvent(event,payload){
- if(!payload||payload.from===playerId)return;
- if(event==='enemy-snapshot'){receiveEnemySnapshot(payload.enemies);return;}
- if(event==='player-hit'&&isRoomHost()){
-  const e=enemies.find(x=>x.id===payload.enemyId&&x.alive&&!x.remoteControlled);
-  if(e)damageEnemy(e,Math.min(150,Math.max(0,Number(payload.amount)||0)),payload.attacker);
-  return;
- }
- if(event==='enemy-health'){
-  const e=enemies.find(x=>x.id===payload.enemyId);
-  if(e){e.hp=payload.hp;e.alive=payload.alive;if(!e.alive)worldGroup.remove(e.group);}
-  return;
- }
- if(event==='enemy-killed'){
-  const e=enemies.find(x=>x.id===payload.enemyId);
-  if(e){e.alive=false;worldGroup.remove(e.group);}
-  score=Number(payload.score)||score;
-  coins=Number(payload.coins)||coins;
-  totalEarned=Number(payload.totalEarned)||totalEarned;
-  updateUI();return;
- }
- if(event==='enemy-shot'){
-  const pos=new THREE.Vector3(payload.x,payload.y,payload.z);
-  const dir=new THREE.Vector3(payload.dx,payload.dy,payload.dz).normalize();
-  buildEnemyBullet(pos,dir,{speed:payload.speed,damage:payload.damage,color:payload.color},false);
-  return;
- }
- if(event==='enemy-grenade'){
-  const mesh=new THREE.Mesh(new THREE.SphereGeometry(.16,12,10),new THREE.MeshStandardMaterial({color:0xd46a32,emissive:0x6b2108,metalness:.35,roughness:.35}));
-  mesh.position.set(payload.x,payload.y,payload.z);worldGroup.add(mesh);
-  projectiles.push({mesh,vel:new THREE.Vector3(payload.vx,payload.vy,payload.vz),life:payload.life||2.5,enemy:true,grenade:true,fuse:payload.fuse||1.2,damage:payload.damage||26});
-  return;
- }
- if(event==='match-state'){
-  score=Number(payload.score)||0;coins=Number(payload.coins)||coins;updateUI();return;
- }
- if(event==='match-reset')return;
- if(event==='match-over'){
-  running=false;matchEnded=true;score=Number(payload.score)||score;
-  $('message').textContent='多人比赛结束！最终得分：'+score+'；胜者：'+(payload.winner||'未公布');
-  $('start').textContent='重新开始';$('overlay').style.display='flex';saveGame();return;
- }
- if(event==='player-damage'&&payload.target===playerId){
-  hp=Math.max(0,hp-(Number(payload.damage)||0));updateUI();
-  if(hp<=0){hp=0;gameOver();}
- }
-}
-function sendEnemySnapshot(){
- if(!roomJoined||!isRoomHost())return;
- const data=enemies.filter(e=>e.alive&&!e.remoteControlled).map(e=>({
-  id:e.id,x:+e.group.position.x.toFixed(2),z:+e.group.position.z.toFixed(2),
-  yaw:+e.group.rotation.y.toFixed(3),hp:e.hp,alive:e.alive,weaponType:e.weaponType
- }));
- sendRoomEvent('enemy-snapshot',{enemies:data});
- sendRoomEvent('match-state',{score,coins});
-}
-// ===== Supabase Realtime 多人房间 =====
-function makeRemotePlayer(id,state){
- const group=new THREE.Group();
- const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.72,4,8),new THREE.MeshStandardMaterial({color:0x39a7d7,roughness:.72}));
- body.position.y=1.05;group.add(body);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),new THREE.MeshStandardMaterial({color:0xc99b7b}));
- head.position.y=1.68;group.add(head);
- const gun=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.7),new THREE.MeshStandardMaterial({color:0x202827,metalness:.35}));
- gun.position.set(.35,1.22,-.3);group.add(gun);
- const canvas=document.createElement('canvas');canvas.width=256;canvas.height=64;
- const ctx=canvas.getContext('2d');
- ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(0,0,256,64);
- ctx.fillStyle='#fff';ctx.font='bold 28px sans-serif';ctx.textAlign='center';
- ctx.fillText(String(state.name||'玩家').slice(0,14),128,42);
- const tex=new THREE.CanvasTexture(canvas);
- const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
- sprite.scale.set(2.2,.55,1);sprite.position.y=2.25;group.add(sprite);
- worldGroup.add(group);
- const obj={group,target:new THREE.Vector3(state.x||0,0,state.z||0),yaw:state.yaw||0,lastSeen:performance.now()};
- remotePlayers.set(id,obj);return obj;
-}
-function receiveRemoteState(st){
- if(st?.payload)st=st.payload;
- if(!st||st.id===playerId||!Number.isFinite(st.x)||!Number.isFinite(st.z))return;
- let r=remotePlayers.get(st.id);
- if(!r)r=makeRemotePlayer(st.id,st);
- r.target.set(st.x,0,st.z);r.yaw=Number(st.yaw)||0;r.lastSeen=performance.now();
-}
-async function joinMultiplayerRoom(){
- const room=String($('roomCode').value||'').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,16);
- if(room.length<3){$('roomStatus').textContent='房间号至少3位';return;}
- if(roomJoined)await leaveMultiplayerRoom();
- try{
-  $('roomStatus').textContent='正在连接…';
-  realtimeClient=realtimeClient||createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{realtime:{params:{eventsPerSecond:15}}});
-  realtimeChannel=realtimeClient.channel('ultimate-breakout-'+room+'-'+selectedMap,{config:{broadcast:{self:false,ack:false},presence:{key:playerId}}});
-  realtimeChannel.on('broadcast',{event:'player-state'},({payload})=>receiveRemoteState(payload));
-  for(const ev of ['enemy-snapshot','player-hit','enemy-health','enemy-killed','enemy-shot','enemy-grenade','match-state','match-over','player-damage']){
-   realtimeChannel.on('broadcast',{event:ev},({payload})=>receiveRoomEvent(ev,payload));
-  }
-  realtimeChannel.on('broadcast',{event:'player-left'},({payload})=>{
-   const r=remotePlayers.get(payload?.id);
-   if(r){worldGroup.remove(r.group);remotePlayers.delete(payload.id);}
-  });
-  realtimeChannel.on('presence',{event:'sync'},()=>{
-   Object.values(realtimeChannel.presenceState()).flat().forEach(v=>receiveRemoteState(v));
-  });
-  realtimeChannel.subscribe(async status=>{
-   if(status==='SUBSCRIBED'){
-    roomJoined=true;$('roomStatus').textContent='已加入 '+room+' · '+MAPS[selectedMap].name;
-    $('joinRoomBtn').disabled=true;$('leaveRoomBtn').disabled=false;
-    await realtimeChannel.track({id:playerId,name:playerName,x:camera.position.x,z:camera.position.z,yaw:camera.rotation.y,hp});
-   }else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){
-    $('roomStatus').textContent='连接失败：请检查 Supabase Realtime';
-   }
-  });
- }catch(err){
-  console.error(err);$('roomStatus').textContent='连接失败：'+(err.message||'网络错误');
- }
-}
-async function leaveMultiplayerRoom(){
- if(realtimeChannel){
-  try{
-   await realtimeChannel.send({type:'broadcast',event:'player-left',payload:{id:playerId}});
-   await realtimeClient.removeChannel(realtimeChannel);
-  }catch(e){}
-  realtimeChannel=null;
- }
- roomJoined=false;remotePlayers.forEach(r=>worldGroup.remove(r.group));remotePlayers.clear();
- $('joinRoomBtn').disabled=false;$('leaveRoomBtn').disabled=true;$('roomStatus').textContent='已退出房间';
-}
-async function sendMultiplayerState(){
- if(!roomJoined||!realtimeChannel)return;
- const state={id:playerId,name:playerName,x:Number(camera.position.x.toFixed(2)),z:Number(camera.position.z.toFixed(2)),yaw:Number(camera.rotation.y.toFixed(3)),hp:Math.round(hp),weapon,score,room:$('roomCode').value};
- try{await realtimeChannel.send({type:'broadcast',event:'player-state',payload:state});}
- catch(e){console.warn('Realtime send failed',e);}
-}
-function updateRemotePlayers(dt){
- const now=performance.now();
- remotePlayers.forEach((r,id)=>{
-  if(now-r.lastSeen>9000){worldGroup.remove(r.group);remotePlayers.delete(id);return;}
-  r.group.position.lerp(r.target,Math.min(1,dt*12));
-  r.group.rotation.y=THREE.MathUtils.lerp(r.group.rotation.y,r.yaw,Math.min(1,dt*10));
- });
-}
-function updateUI(){
- $('score').textContent=score;$('hp').textContent=Math.max(0,Math.ceil(hp));
- $('ammo').textContent=ammo;$('coins').textContent=coins;$('shopCoins').textContent=coins;
- $('totalEarned').textContent=totalEarned;$('level').textContent='Lv.'+(weaponLevels[weapon]||1);
- $('playerName').textContent=playerName;
- $('backpackSummary').textContent='当前武器：'+weaponBase[weapon].name+' ｜ 医疗包：'+medkits+' ｜ 手雷：'+grenades;
-}
-function saveGame(){
- try{localStorage.setItem(SAVE_KEY,JSON.stringify({coins,totalEarned,owned,weaponLevels,weapon,ownedSkins,skin,ownedGear,equipped,medkits,grenades}));}catch(e){}
-}
-function loadGame(){
- try{
-  const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(!d)return;
-  coins=d.coins||0;totalEarned=d.totalEarned||0;Object.assign(owned,d.owned||{});
-  Object.assign(weaponLevels,d.weaponLevels||{});Object.assign(ownedSkins,d.ownedSkins||{});
-  Object.assign(ownedGear,d.ownedGear||{});Object.assign(equipped,d.equipped||{});
-  weapon=owned[d.weapon]?d.weapon:'pistol';skin=d.skin||'default';
-  medkits=d.medkits||0;grenades=d.grenades||0;
- }catch(e){}
-}
-function reset(){
- matchEnded=false;if(roomJoined)sendRoomEvent('match-reset',{by:playerName});
- if(!audioStarted)audioStarted=true;
- score=0;hp=100;ammo=weaponBase[weapon].mag;running=true;shopOpen=false;
- $('shop').hidden=true;$('overlay').style.display='none';$('shopToggle').textContent='🏪 商店';
- camera.position.set(0,1.7,9);camera.rotation.set(0,0,0);
- scoped=false;crouched=false;sprinting=false;jumpVelocity=0;camera.fov=76;camera.updateProjectionMatrix();
- $('aimReticle').classList.remove('scoped');$('scopeBtn').classList.remove('active');
- $('crouchBtn').classList.remove('active');$('sprintBtn').classList.remove('active');
- buildWeapon();enemies.forEach(e=>worldGroup.remove(e.group));enemies=[];
- projectiles.forEach(p=>worldGroup.remove(p.mesh));projectiles=[];
- effects.forEach(e=>worldGroup.remove(e.group));effects=[];spawnTimer=0;updateUI();
-}
+function sendEnemySnapshot(){if(!roomJoined||!isRoomHost())return;const data=enemies.filter(e=>e.alive&&!e.remoteControlled).map(e=>({id:e.id,x:+e.group.position.x.toFixed(2),z:+e.group.position.z.toFixed(2),yaw:+e.group.rotation.y.toFixed(3),hp:e.hp,alive:e.alive,weaponType:e.weaponType}));sendRoomEvent('enemy-snapshot',{enemies:data,score,coins});}
+// ===== Supabase Realtime 多人房间：同步玩家位置、朝向和生命值 =====
+function makeRemotePlayer(id,state){const group=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.72,4,8),new THREE.MeshStandardMaterial({color:0x39a7d7,roughness:.72}));body.position.y=1.05;group.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),new THREE.MeshStandardMaterial({color:0xc99b7b}));head.position.y=1.68;group.add(head);const gun=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.7),new THREE.MeshStandardMaterial({color:0x202827,metalness:.35}));gun.position.set(.35,1.22,-.3);group.add(gun);const canvas=document.createElement('canvas');canvas.width=256;canvas.height=64;const ctx=canvas.getContext('2d');ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(0,0,256,64);ctx.fillStyle='#fff';ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.fillText(String(state.name||'玩家').slice(0,14),128,42);const tex=new THREE.CanvasTexture(canvas);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sprite.scale.set(2.2,.55,1);sprite.position.y=2.25;group.add(sprite);worldGroup.add(group);const obj={group,target:new THREE.Vector3(state.x||0,0,state.z||0),yaw:state.yaw||0,lastSeen:performance.now()};remotePlayers.set(id,obj);return obj;}
+function receiveRemoteState(st){if(st?.payload)st=st.payload;if(!st||st.id===playerId||!Number.isFinite(st.x)||!Number.isFinite(st.z))return;let r=remotePlayers.get(st.id);if(!r)r=makeRemotePlayer(st.id,st);r.target.set(st.x,0,st.z);r.yaw=Number(st.yaw)||0;r.lastSeen=performance.now();}
+async function joinMultiplayerRoom(){const room=String($('roomCode').value||'').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,16);if(room.length<3){$('roomStatus').textContent='房间号至少3位';return;}if(roomJoined)await leaveMultiplayerRoom();try{$('roomStatus').textContent='正在连接…';realtimeClient=realtimeClient||createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{realtime:{params:{eventsPerSecond:15}}});realtimeChannel=realtimeClient.channel('ultimate-breakout-'+room+'-'+selectedMap,{config:{broadcast:{self:false,ack:false},presence:{key:playerId}}});realtimeChannel.on('broadcast',{event:'player-state'},({payload})=>receiveRemoteState(payload));
+ for(const ev of ['enemy-snapshot','player-hit','enemy-health','enemy-killed','enemy-shot','enemy-grenade','match-state','match-over','player-damage'])realtimeChannel.on('broadcast',{event:ev},({payload})=>receiveRoomEvent(ev,payload));realtimeChannel.on('broadcast',{event:'player-left'},({payload})=>{const r=remotePlayers.get(payload?.id);if(r){worldGroup.remove(r.group);remotePlayers.delete(payload.id);}});realtimeChannel.on('presence',{event:'sync'},()=>{Object.values(realtimeChannel.presenceState()).flat().forEach(v=>receiveRemoteState(v));});realtimeChannel.subscribe(async status=>{if(status==='SUBSCRIBED'){roomJoined=true;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.35));renderer.setSize(mount.clientWidth||720,(mount.clientWidth||720)*460/720);$('roomStatus').textContent='已加入 '+room+' · '+MAPS[selectedMap].name;$('joinRoomBtn').disabled=true;$('leaveRoomBtn').disabled=false;await realtimeChannel.track({id:playerId,name:playerName,x:camera.position.x,z:camera.position.z,yaw:camera.rotation.y,hp});}else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status))$('roomStatus').textContent='连接失败：请检查 Supabase Realtime';});}catch(err){console.error(err);$('roomStatus').textContent='连接失败：'+(err.message||'网络错误');}}
+async function leaveMultiplayerRoom(){if(realtimeChannel){try{await realtimeChannel.send({type:'broadcast',event:'player-left',payload:{id:playerId}});await realtimeClient.removeChannel(realtimeChannel);}catch(e){}realtimeChannel=null;}roomJoined=false;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,window.matchMedia('(max-width: 760px)').matches?1.7:2));renderer.setSize(mount.clientWidth||720,(mount.clientWidth||720)*460/720);remotePlayers.forEach(r=>worldGroup.remove(r.group));remotePlayers.clear();$('joinRoomBtn').disabled=false;$('leaveRoomBtn').disabled=true;$('roomStatus').textContent='已退出房间';}
+async function sendMultiplayerState(){if(!roomJoined||!realtimeChannel)return;const state={id:playerId,name:playerName,x:Number(camera.position.x.toFixed(2)),z:Number(camera.position.z.toFixed(2)),yaw:Number(camera.rotation.y.toFixed(3)),hp:Math.round(hp),weapon,score,room: $('roomCode').value};try{await realtimeChannel.send({type:'broadcast',event:'player-state',payload:state});}catch(e){console.warn('Realtime send failed',e);}}
+function updateRemotePlayers(dt){const now=performance.now();remotePlayers.forEach((r,id)=>{if(now-r.lastSeen>9000){worldGroup.remove(r.group);remotePlayers.delete(id);return;}r.group.position.lerp(r.target,Math.min(1,dt*12));r.group.rotation.y=THREE.MathUtils.lerp(r.group.rotation.y,r.yaw,Math.min(1,dt*10));});}
+
+function updateUI(){$('score').textContent=score;$('hp').textContent=Math.max(0,Math.ceil(hp));$('ammo').textContent=ammo;$('coins').textContent=coins;$('shopCoins').textContent=coins;$('totalEarned').textContent=totalEarned;$('level').textContent='Lv.'+(weaponLevels[weapon]||1);$('playerName').textContent=playerName;$('backpackSummary').textContent='当前武器：'+weaponBase[weapon].name+' ｜ 医疗包：'+medkits+' ｜ 手雷：'+grenades;}
+function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({coins,totalEarned,owned,weaponLevels,weapon,ownedSkins,skin,ownedGear,equipped,medkits,grenades}));}catch(e){}}
+function loadGame(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(!d)return;coins=d.coins||0;totalEarned=d.totalEarned||0;Object.assign(owned,d.owned||{});Object.assign(weaponLevels,d.weaponLevels||{});Object.assign(ownedSkins,d.ownedSkins||{});Object.assign(ownedGear,d.ownedGear||{});Object.assign(equipped,d.equipped||{});weapon=owned[d.weapon]?d.weapon:'pistol';skin=d.skin||'default';medkits=d.medkits||0;grenades=d.grenades||0;}catch(e){}}
+function reset(){matchEnded=false;if(roomJoined)sendRoomEvent('match-reset',{by:playerName});if(!audioStarted){audioStarted=true;}score=0;hp=100;ammo=weaponBase[weapon].mag;running=true;shopOpen=false;$('shop').hidden=true;$('overlay').style.display='none';$('shopToggle').textContent='🏪 商店';camera.position.set(0,1.7,9);camera.rotation.set(0,0,0);scoped=false;crouched=false;sprinting=false;jumpVelocity=0;camera.fov=76;camera.updateProjectionMatrix();$('aimReticle').classList.remove('scoped');$('scopeBtn').classList.remove('active');$('crouchBtn').classList.remove('active');$('sprintBtn').classList.remove('active');buildWeapon();enemies.forEach(e=>worldGroup.remove(e.group));enemies=[];projectiles.forEach(p=>worldGroup.remove(p.mesh));projectiles=[];effects.forEach(e=>worldGroup.remove(e.group));effects=[];spawnTimer=0;updateUI();}
 let audioStarted=false;
-function gameOver(){
- running=false;
- if(roomJoined){matchEnded=true;sendRoomEvent('match-over',{score,winner:playerName});}
- $('message').textContent='战斗结束！得分：'+score+'，金币：'+coins;
- $('start').textContent='重新开始';$('overlay').style.display='flex';saveBoard();saveGame();
-}
-function update(dt){
- updateRemotePlayers(dt);
- if(roomJoined){
-  roomSendTimer-=dt;worldSendTimer-=dt;
-  if(roomSendTimer<=0){roomSendTimer=.10;sendMultiplayerState();}
-  if(worldSendTimer<=0){worldSendTimer=.16;sendEnemySnapshot();}
+function gameOver(){running=false;if(roomJoined){matchEnded=true;sendRoomEvent('match-over',{score,winner:playerName});}$('message').textContent='战斗结束！得分：'+score+'，金币：'+coins;$('start').textContent='重新开始';$('overlay').style.display='flex';saveBoard();saveGame();}
+// 爆炸遮挡检测：墙体不会完全免疫爆炸伤害，而是降低 50%。
+function getBlastDamageMultiplier(origin,target){
+ const delta=target.clone().sub(origin);
+ const distance=delta.length();
+ if(distance<.001)return 1;
+ const direction=delta.clone().multiplyScalar(1/distance);
+ const ray=new THREE.Ray(origin,direction);
+ for(const mesh of hitMeshes){
+  const bounds=new THREE.Box3().setFromObject(mesh);
+  // 爆炸点落在墙体内部，也视为隔墙，避免漏掉遮挡。
+  if(bounds.containsPoint(origin))return .5;
+  const hit=ray.intersectBox(bounds,new THREE.Vector3());
+  if(hit){
+   const along=hit.clone().sub(origin).dot(direction);
+   // 只计算爆炸点与玩家之间的墙体，玩家脚下/身体终点处不算。
+   if(along>.005&&along<distance-.025)return .5;
+  }
  }
+ return 1;
+}
+function detonateEnemyGrenade(projectile,position){
+ const playerPosition=camera.position.clone();
+ const distance=position.distanceTo(playerPosition);
+ if(distance<5.2){
+  const wallMultiplier=getBlastDamageMultiplier(position,playerPosition);
+  const reduction=(equipped.vest?.25:0)+(equipped.helmet?.2:0);
+  const falloff=1-distance/5.2;
+  const dealt=projectile.damage*Math.max(.18,falloff)*wallMultiplier*(1-reduction);
+  hp=Math.max(0,hp-dealt);
+  if(roomJoined)sendRoomEvent('player-damage',{target:playerId,damage:dealt});
+  updateUI();
+  if(hp<=0)gameOver();
+ }
+ createExplosion(position);
+ projectile.life=0;
+}
+
+function update(dt){
+ updateRemotePlayers(dt);if(roomJoined){roomSendTimer-=dt;worldSendTimer-=dt;if(roomSendTimer<=0){roomSendTimer=.15;sendMultiplayerState();}if(worldSendTimer<=0){worldSendTimer=.5;sendEnemySnapshot();}}
  if(!running||shopOpen)return;
  const forward=(keys.w||keys.ArrowUp?1:0)-(keys.s||keys.ArrowDown?1:0)-stick.y;
  const side=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0)+stick.x;
- sprinting=!!(sprinting||keys.Shift);
- const baseSpeed=7*(equipped.boots?1.15:1);
- const speed=baseSpeed*(sprinting?1.65:1)*(crouched?.48:1);
- const dir=new THREE.Vector3();camera.getWorldDirection(dir);dir.y=0;dir.normalize();
- const right=new THREE.Vector3().crossVectors(dir,new THREE.Vector3(0,1,0)).normalize();
- const move=dir.multiplyScalar(forward).add(right.multiplyScalar(side));
- if(move.length()>1)move.normalize();
- const delta=move.multiplyScalar(speed*dt);moveWithCollision(camera,delta.x,delta.z,.42);
- camera.position.x=THREE.MathUtils.clamp(camera.position.x,-68.5,68.5);
- camera.position.z=THREE.MathUtils.clamp(camera.position.z,-68.5,68.5);
+ sprinting=!!(sprinting||keys.Shift);const baseSpeed=7*(equipped.boots?1.15:1);const speed=baseSpeed*(sprinting?1.65:1)*(crouched?.48:1);
+ const dir=new THREE.Vector3();camera.getWorldDirection(dir);dir.y=0;dir.normalize();const right=new THREE.Vector3().crossVectors(dir,new THREE.Vector3(0,1,0)).normalize();const move=dir.multiplyScalar(forward).add(right.multiplyScalar(side));if(move.length()>1)move.normalize();const delta=move.multiplyScalar(speed*dt);moveWithCollision(camera,delta.x,delta.z,.42);
+ camera.position.x=THREE.MathUtils.clamp(camera.position.x,-68.5,68.5);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-68.5,68.5);
+ // 跳跃采用简化重力；蹲下改变视点高度与受击面积。
  const floorEyeY=crouched?1.05:1.7;
  if(keys[' ']&&camera.position.y<=floorEyeY+.025)jumpVelocity=6.8;
- jumpVelocity-=18*dt;camera.position.y+=jumpVelocity*dt;
- if(camera.position.y<floorEyeY){camera.position.y=floorEyeY;jumpVelocity=0;}
- const desiredFov=scoped?34:76;
- if(Math.abs(camera.fov-desiredFov)>.1){camera.fov+=(desiredFov-camera.fov)*Math.min(1,dt*14);camera.updateProjectionMatrix();}
- if(fireHeld)shoot();
- spawnTimer-=dt;
- if((!roomJoined||isRoomHost())&&spawnTimer<=0&&enemies.filter(e=>e.alive&&!e.remoteControlled).length<12){
-  createEnemy();spawnTimer=Math.max(.7,2.8-score/650);
- }
+ jumpVelocity-=18*dt;camera.position.y+=jumpVelocity*dt;if(camera.position.y<floorEyeY){camera.position.y=floorEyeY;jumpVelocity=0;}
+ const desiredFov=scoped?34:76;if(Math.abs(camera.fov-desiredFov)>.1){camera.fov+=(desiredFov-camera.fov)*Math.min(1,dt*14);camera.updateProjectionMatrix();}
+ if(fireHeld)shoot();spawnTimer-=dt;if((!roomJoined||isRoomHost())&&spawnTimer<=0&&enemies.filter(e=>e.alive&&!e.remoteControlled).length<12){createEnemy();spawnTimer=Math.max(.7,2.8-score/650);}
  enemies.forEach(e=>{
   if(!e.alive||e.remoteControlled||(roomJoined&&!isRoomHost()))return;
-  const toPlayer=new THREE.Vector3(camera.position.x-e.group.position.x,0,camera.position.z-e.group.position.z);
-  const dist=toPlayer.length();
-  if(dist>1.65){
-   const direct=toPlayer.clone().normalize();let chosen=direct;
-   const probe=v=>!isBlockedXZ(e.group.position.x+v.x*1.7,e.group.position.z+v.z*1.7,.52);
-   if(!probe(direct)||e.think<=0){
-    const angles=[0,.45,-.45,.9,-.9,1.35,-1.35,Math.PI];
-    let best=null,bestScore=-Infinity;
-    for(const a of angles){
-     const v=direct.clone().applyAxisAngle(new THREE.Vector3(0,1,0),a);
-     if(!probe(v))continue;
-     const scorePath=v.dot(direct)*3+(Math.random()*.12);
-     if(scorePath>bestScore){best=v;bestScore=scorePath;}
-    }
-    if(best)chosen=best;e.think=.35+Math.random()*.25;
-   }else if(e.waypoint)chosen=e.waypoint;
-   e.waypoint=chosen.clone();
-   moveWithCollision(e.group,chosen.x*e.speed*dt,chosen.z*e.speed*dt,.48,e);
-   e.group.lookAt(camera.position.x,0,camera.position.z);
+  const toPlayer=new THREE.Vector3(camera.position.x-e.group.position.x,0,camera.position.z-e.group.position.z);const dist=toPlayer.length();
+  // 寻敌：直线路径被建筑挡住时，尝试多个偏转方向绕障碍，并周期性重新选择路线。
+  if(dist>1.65){const direct=toPlayer.clone().normalize();let chosen=direct;const probe=(v)=>{const nx=e.group.position.x+v.x*1.7,nz=e.group.position.z+v.z*1.7;return !isBlockedXZ(nx,nz,.52);};
+   if(!probe(direct)||e.think<=0){const angles=[0,.45,-.45,.9,-.9,1.35,-1.35,Math.PI];let best=null,bestScore=-Infinity;for(const a of angles){const v=direct.clone().applyAxisAngle(new THREE.Vector3(0,1,0),a);if(!probe(v))continue;const scorePath=v.dot(direct)*3+(Math.random()*.12);if(scorePath>bestScore){best=v;bestScore=scorePath;}}if(best)chosen=best;e.think=.35+Math.random()*.25;}else if(e.waypoint){chosen=e.waypoint;}
+   e.waypoint=chosen.clone();moveWithCollision(e.group,chosen.x*e.speed*dt,chosen.z*e.speed*dt,.48,e);e.group.lookAt(camera.position.x,0,camera.position.z);
   }
-  e.think-=dt;e.shoot-=dt;e.grenadeCooldown-=dt;
+  e.think-=dt;
+  // 敌人以步枪持续压制；只有冷却结束且随机抽中时才投掷手雷。
+  e.shoot-=dt;e.grenadeCooldown-=dt;
   if(dist<48&&dist>2.8&&e.shoot<=0){
    const startPos=e.group.position.clone().add(new THREE.Vector3(0,1.38,0));
    const target=new THREE.Vector3(camera.position.x,camera.position.y-.25,camera.position.z);
    const aim=target.sub(startPos);aim.y+=Math.min(.8,dist*.012);aim.normalize();
    if(e.grenadeCooldown<=0&&Math.random()<.20){
-    const flat=aim.clone();flat.y=0;
-    const travel=Math.min(1.45,Math.max(.7,dist/14));
+    const flat=aim.clone();flat.y=0;const travel=Math.min(1.45,Math.max(.7,dist/14));
     const vel=flat.normalize().multiplyScalar(dist/travel);vel.y=6.1;
     const mesh=new THREE.Mesh(new THREE.SphereGeometry(.16,12,10),new THREE.MeshStandardMaterial({color:0xd46a32,emissive:0x6b2108,metalness:.35,roughness:.35}));
-    mesh.position.copy(startPos);worldGroup.add(mesh);
-    projectiles.push({mesh,vel,life:travel+1,enemy:true,grenade:true,fuse:travel,damage:26});
-    if(roomJoined&&isRoomHost())sendRoomEvent('enemy-grenade',{x:startPos.x,y:startPos.y,z:startPos.z,vx:vel.x,vy:vel.y,vz:vel.z,life:travel+1,fuse:travel,damage:26});
+    mesh.position.copy(startPos);worldGroup.add(mesh);projectiles.push({mesh,vel,life:travel+1,enemy:true,grenade:true,fuse:travel,damage:26});if(roomJoined&&isRoomHost())sendRoomEvent('enemy-grenade',{x:startPos.x,y:startPos.y,z:startPos.z,vx:vel.x,vy:vel.y,vz:vel.z,life:travel+1,fuse:travel,damage:26});
     e.grenadeCooldown=7+Math.random()*5;e.shoot=1.2+Math.random()*.5;
    }else{
-    buildEnemyBullet(startPos,aim,{damage:e.weaponDef.damage,speed:e.weaponDef.speed,color:e.weaponType==='sniper'?0xfff1a1:0xffa34d});
-    e.shoot=e.weaponDef.rate*(.82+Math.random()*.42);
+    buildEnemyBullet(startPos,aim,{damage:e.weaponDef.damage,speed:e.weaponDef.speed,color:e.weaponType==='sniper'?0xfff1a1:0xffa34d});e.shoot=e.weaponDef.rate*(.82+Math.random()*.42);
    }
   }
  });
- for(let i=projectiles.length-1;i>=0;i--){
-  const p=projectiles[i];
+ for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i];
   if(p.grenade){
-   p.vel.y-=9.8*dt;
-   const oldPos=p.mesh.position.clone(),step=p.vel.clone().multiplyScalar(dt);
-   let hitWall=false;
-   if(step.lengthSq()>.000001){
-    raycaster.set(oldPos,step.clone().normalize());raycaster.near=.025;raycaster.far=step.length();
-    const wallHits=raycaster.intersectObjects(hitMeshes,false);
-    if(wallHits.length){p.mesh.position.copy(wallHits[0].point);hitWall=true;}
-    else p.mesh.position.add(step);
-   }
-   p.fuse-=dt;p.life-=dt;
-   const landed=p.mesh.position.y<.18;
+   const oldPosition=p.mesh.position.clone();p.vel.y-=9.8*dt;const movement=p.vel.clone().multiplyScalar(dt);const distance=movement.length();let hitWall=false;
+   if(distance>.0001){const direction=movement.clone().normalize();const wallDistance=getWallHitDistance(oldPosition,direction,distance);if(Number.isFinite(wallDistance)){p.mesh.position.copy(oldPosition).addScaledVector(direction,Math.max(0,wallDistance-.045));hitWall=true;}else p.mesh.position.add(movement);}
+   p.fuse-=dt;p.life-=dt;const landed=p.mesh.position.y<.18;
    if(landed){p.mesh.position.y=.18;p.vel.set(0,0,0);}
-   if(hitWall||landed||p.fuse<=0||p.life<=0){
-    const explosionPos=p.mesh.position.clone(),d=explosionPos.distanceTo(camera.position);
-    if(d<5.2){
-     const reduction=(equipped.vest?.25:0)+(equipped.helmet?.2:0);
-     const falloff=1-d/5.2,wallFactor=explosionWallFactor(explosionPos,camera.position);
-     const dealt=p.damage*Math.max(.18,falloff)*(1-reduction)*wallFactor;
-     hp-=dealt;
-     if(roomJoined)sendRoomEvent('player-damage',{target:playerId,damage:dealt});
+   if(hitWall||landed||p.fuse<=0||p.life<=0){const explosionPos=p.mesh.position.clone();detonateEnemyGrenade(p,explosionPos);}
+  }
+  else{
+   const oldPosition=p.mesh.position.clone();const movement=p.vel.clone().multiplyScalar(dt);const distance=movement.length();let blocked=false;
+   if(distance>0){
+    const direction=movement.clone().normalize();const wallDistance=getWallHitDistance(oldPosition,direction,distance);
+    let hitPlayer=false;
+    if(p.enemy){
+     // 检查整段子弹轨迹与玩家的最近距离，避免高速子弹一帧跨过玩家。
+     const toPlayer=camera.position.clone().sub(oldPosition);const along=THREE.MathUtils.clamp(toPlayer.dot(direction),0,distance);
+     const closest=oldPosition.clone().addScaledVector(direction,along);
+     hitPlayer=closest.distanceTo(camera.position)<.62&&along<wallDistance;
     }
-    createExplosion(explosionPos);p.life=0;
+    if(Number.isFinite(wallDistance)){p.mesh.position.copy(oldPosition).addScaledVector(direction,wallDistance);blocked=true;}
+    else p.mesh.position.add(movement);
+    if(hitPlayer&&!blocked){const reduction=(equipped.vest?.25:0)+(equipped.helmet?.2:0);const dealt=p.damage*(1-reduction);hp-=dealt;if(roomJoined)sendRoomEvent('player-damage',{target:playerId,damage:dealt});p.life=0;}
    }
-  }else{
-   p.mesh.position.addScaledVector(p.vel,dt);p.life-=dt;
-   if(p.enemy&&p.mesh.position.distanceTo(camera.position)<.72){
-    const reduction=(equipped.vest?.25:0)+(equipped.helmet?.2:0);
-    const dealt=p.damage*(1-reduction);hp-=dealt;
-    if(roomJoined)sendRoomEvent('player-damage',{target:playerId,damage:dealt});
-    p.life=0;
-   }
+   if(blocked)p.life=0;p.life-=dt;
   }
   if(p.life<=0){worldGroup.remove(p.mesh);projectiles.splice(i,1);}
  }
- for(let i=effects.length-1;i>=0;i--){
-  const fx=effects[i];fx.life-=dt;
-  const t=1-Math.max(0,fx.life)/fx.maxLife,fade=Math.max(0,fx.life/fx.maxLife);
-  fx.core.scale.setScalar(.18+t*1.05);fx.fire.scale.setScalar(.25+t*2.2);
-  fx.smoke.scale.setScalar(.3+t*2.7);fx.smoke.position.y=t*.7;
-  fx.ring.scale.setScalar(.25+t*3.7);fx.ring.material.opacity=.85*fade;
-  fx.ring.position.y=.08+t*.18;fx.core.material.opacity=.95*fade;
-  fx.fire.material.opacity=.72*fade;fx.smoke.material.opacity=.28*fade;
-  fx.light.intensity=8*fade;
+ // 爆炸动画：火球扩张、烟雾上升、火花向外飞散并逐渐淡出。
+ for(let i=effects.length-1;i>=0;i--){const fx=effects[i];fx.life-=dt;const t=1-Math.max(0,fx.life)/fx.maxLife;const fade=Math.max(0,fx.life/fx.maxLife);
+  fx.core.scale.setScalar(.18+t*1.05);fx.fire.scale.setScalar(.25+t*2.2);fx.smoke.scale.setScalar(.3+t*2.7);fx.smoke.position.y=t*.7;fx.ring.scale.setScalar(.25+t*3.7);fx.ring.material.opacity=.85*fade;fx.ring.position.y=.08+t*.18;
+  fx.core.material.opacity=.95*fade;fx.fire.material.opacity=.72*fade;fx.smoke.material.opacity=.28*fade;fx.light.intensity=8*fade;
   fx.sparks.forEach(sp=>{sp.mesh.position.addScaledVector(sp.velocity,dt);sp.velocity.y-=8*dt;});
   if(fx.life<=0){worldGroup.remove(fx.group);effects.splice(i,1);}
  }
- if(hp<=0){hp=0;updateUI();gameOver();}
- updateUI();
+ if(hp<=0){hp=0;updateUI();gameOver();}updateUI();
 }
-function animate(){
- requestAnimationFrame(animate);
- const dt=Math.min(clock.getDelta(),.04);
- update(dt);
- if(renderer&&scene&&camera)renderer.render(scene,camera);
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);if(renderer&&scene&&camera)renderer.render(scene,camera);}
+function setTab(tab){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));const root=$('shopItems');root.innerHTML='';const add=(emoji,name,desc,price,action,disabled=false)=>{const el=document.createElement('div');el.className='item';el.innerHTML=`<div class="emoji">${emoji}</div><b>${name}</b><small>${desc}</small><b>${price}</b>`;const b=document.createElement('button');b.textContent='购买 / 装备';b.disabled=disabled;b.onclick=()=>{action();setTab(tab);updateUI();};el.appendChild(b);root.appendChild(el);};if(tab==='weapons')Object.keys(weaponBase).forEach(id=>{const w=weaponBase[id];add(w.emoji,w.name,'伤害 '+w.damage+' · 弹匣 '+w.mag,owned[id]?'已拥有':w.price+' 金币',()=>{if(owned[id])weapon=id;else if(coins>=w.price){coins-=w.price;owned[id]=true;weapon=id;}ammo=w.mag;buildWeapon();saveGame();},!owned[id]&&coins<w.price);});else if(tab==='upgrades'){const cost=45*(weaponLevels[weapon]||1);add('⚙️',weaponBase[weapon].name+' Lv.'+weaponLevels[weapon],'提升当前武器伤害',cost+' 金币',()=>{if(coins>=cost&&weaponLevels[weapon]<5){coins-=cost;weaponLevels[weapon]++;saveGame();}},coins<cost||weaponLevels[weapon]>=5);}else if(tab==='skins')Object.keys(skinDefs).forEach(id=>{const s=skinDefs[id];add(s.emoji,s.name,'角色外观',ownedSkins[id]?'已拥有':s.price+' 金币',()=>{if(ownedSkins[id])skin=id;else if(coins>=s.price){coins-=s.price;ownedSkins[id]=true;skin=id;}saveGame();},!ownedSkins[id]&&coins<s.price);});else Object.keys(gearDefs).forEach(id=>{const g=gearDefs[id];add(g.emoji,g.name,g.desc,ownedGear[id]?'已拥有':g.price+' 金币',()=>{if(ownedGear[id])equipped[id]=!equipped[id];else if(coins>=g.price){coins-=g.price;ownedGear[id]=true;equipped[id]=true;}saveGame();},!ownedGear[id]&&coins<g.price);});$('shopCoins').textContent=coins;}
+function toggleShop(){if(!running)return;shopOpen=!shopOpen;$('shop').hidden=!shopOpen;$('shopToggle').textContent=shopOpen?'关闭商店':'🏪 商店';if(shopOpen)setTab('weapons');}
+function useMed(){if(medkits>0&&hp<100){medkits--;hp=Math.min(100,hp+45);saveGame();updateUI();}}
+function useGrenade(){if(!running||grenades<=0)return;grenades--;enemies.forEach(e=>{if(e.group.position.distanceTo(camera.position)<14){e.hp-=100;if(e.hp<=0){e.alive=false;worldGroup.remove(e.group);score+=10;coins+=10;}}});saveGame();updateUI();}
+function loadProfile(){try{playerName=localStorage.getItem('ultimate_breakout_name')||'游客';selectedMap=localStorage.getItem('ultimate_breakout_map')||'training';}catch(e){}}
+function showPage(page){['leaderboard','news','maps'].forEach(x=>$(x+'Page').hidden=page!==x);document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='leaderboard')renderLeaderboard();if(page==='maps')renderMaps();}
+function renderMaps(){const root=$('mapChoices');root.innerHTML='';Object.keys(MAPS).forEach(id=>{const el=document.createElement('div');el.className='item';el.innerHTML=`<div class="emoji">🗺️</div><b>${MAPS[id].name}</b>`;const b=document.createElement('button');b.textContent=id===selectedMap?'正在使用':'选择地图';b.disabled=id===selectedMap;b.onclick=()=>{selectedMap=id;localStorage.setItem('ultimate_breakout_map',id);buildWorld();renderMaps();};el.appendChild(b);root.appendChild(el);});}
+function saveBoard(){const b=JSON.parse(localStorage.getItem('ultimate_breakout_board')||'[]');b.push({name:playerName,score,date:new Date().toLocaleDateString()});b.sort((a,c)=>c.score-a.score);localStorage.setItem('ultimate_breakout_board',JSON.stringify(b.slice(0,20)));submitOnlineScore();}
+async function submitOnlineScore(){if(!ONLINE_BOARD_READY)return;try{await fetch(SUPABASE_URL+'/rest/v1/scores',{method:'POST',headers:{apikey:SUPABASE_ANON_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({player_name:playerName.slice(0,14),score})});}catch(e){console.warn(e);}}
+async function renderLeaderboard(){const root=$('leaderboardList'),status=$('onlineBoardStatus');try{if(!ONLINE_BOARD_READY)throw Error('云端未配置');const r=await fetch(SUPABASE_URL+'/rest/v1/scores?select=player_name,score,created_at&order=score.desc&limit=50',{headers:{apikey:SUPABASE_ANON_KEY}});if(!r.ok)throw Error('HTTP '+r.status);const rows=await r.json();status.textContent='🌐 在线排行榜';root.innerHTML=rows.map((x,i)=>`<div class="item" style="display:flex;flex-direction:row;justify-content:space-between;margin:6px 0"><b>${i+1}. ${String(x.player_name).replace(/[&<>]/g,'')}</b><span>${x.score} 分</span></div>`).join('')||'还没有成绩';}catch(e){status.textContent='在线排行榜暂时不可用，显示本机记录';const rows=JSON.parse(localStorage.getItem('ultimate_breakout_board')||'[]');root.innerHTML=rows.map((x,i)=>`<div class="item">${i+1}. ${x.name}　${x.score}分</div>`).join('')||'暂无成绩';}}
+function setScope(v){scoped=!!v;$('scopeBtn').classList.toggle('active',scoped);$('aimReticle').classList.toggle('scoped',scoped);camera.fov=scoped?34:76;camera.updateProjectionMatrix();}
+function setCrouch(v){crouched=!!v;$('crouchBtn').classList.toggle('active',crouched);}
+function bindControls(){$('joinRoomBtn').onclick=joinMultiplayerRoom;$('leaveRoomBtn').onclick=leaveMultiplayerRoom;window.addEventListener('keydown',e=>{keys[e.key]=true;if([' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='r')reload();if(e.key==='Control')setCrouch(true);if(e.key==='Shift')sprinting=true;if(e.key==='MouseRight')setScope(true);});window.addEventListener('keyup',e=>{keys[e.key]=false;if(e.key==='Control')setCrouch(false);if(e.key==='Shift')sprinting=false;});$('start').onclick=reset;$('shopToggle').onclick=toggleShop;$('scopeBtn').onclick=()=>setScope(!scoped);$('crouchBtn').onclick=()=>setCrouch(!crouched);$('sprintBtn').onpointerdown=e=>{e.preventDefault();sprinting=true;$('sprintBtn').classList.add('active');};['pointerup','pointercancel','pointerleave'].forEach(t=>$('sprintBtn').addEventListener(t,()=>{sprinting=false;$('sprintBtn').classList.remove('active');}));$('jumpBtn').onpointerdown=e=>{e.preventDefault();if(camera.position.y<=playerHeight+.08)jumpVelocity=6.8;};$('closeShop').onclick=toggleShop;$('reload').onclick=reload;$('useMed').onclick=useMed;$('useGrenade').onclick=useGrenade;$('fire').addEventListener('pointerdown',e=>{e.preventDefault();fireHeld=true;shoot();});['pointerup','pointercancel','pointerleave'].forEach(t=>$('fire').addEventListener(t,()=>fireHeld=false));$('loginBtn').onclick=()=>{const n=prompt('请输入玩家昵称（2-14个字符）',playerName);if(n&&n.trim().length>=2){playerName=n.trim().slice(0,14);localStorage.setItem('ultimate_breakout_name',playerName);updateUI();}};$('profileBtn').onclick=()=>alert('玩家：'+playerName+'\n金币：'+coins+'\n武器：'+weaponBase[weapon].name);document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showPage(b.dataset.page));document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));$('refreshBoard').onclick=renderLeaderboard;$('clearBoard').onclick=()=>{if(confirm('清空本机排行榜？')){localStorage.removeItem('ultimate_breakout_board');renderLeaderboard();}};$('saveReset').onclick=()=>{if(confirm('重置本地游戏存档？')){localStorage.removeItem(SAVE_KEY);location.reload();}};
+ const pad=$('joystick'),knob=$('joystickKnob');let pid=null;pad.addEventListener('pointerdown',e=>{pid=e.pointerId;pad.setPointerCapture(pid);stickMove(e);});pad.addEventListener('pointermove',e=>{if(pid===e.pointerId)stickMove(e);});function stickMove(e){const r=pad.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),max=r.width*.31,d=Math.hypot(dx,dy),x=d>max?dx/d*max:dx,y=d>max?dy/d*max:dy;knob.style.transform=`translate(${x}px,${y}px)`;stick.x=x/max;stick.y=y/max;}function stop(){pid=null;stick.x=stick.y=0;knob.style.transform='translate(0,0)';}['pointerup','pointercancel','lostpointercapture'].forEach(t=>pad.addEventListener(t,stop));
 }
-function setTab(tab){
- document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
- const root=$('shopItems');root.innerHTML='';
- const add=(emoji,name,desc,price,action,disabled=false)=>{
-  const el=document.createElement('div');el.className='item';
-  el.innerHTML=`<div class="emoji">${emoji}</div><b>${name}</b><small>${desc}</small><b>${price}</b>`;
-  const b=document.createElement('button');b.textContent='购买 / 装备';b.disabled=disabled;
-  b.onclick=()=>{action();setTab(tab);updateUI();};
-  el.appendChild(b);root.appendChild(el);
- };
- if(tab==='weapons'){
-  Object.keys(weaponBase).forEach(id=>{
-   const w=weaponBase[id];
-   add(w.emoji,w.name,'伤害 '+w.damage+' · 弹匣 '+w.mag,owned[id]?'已拥有':w.price+' 金币',()=>{
-    if(owned[id])weapon=id;
-    else if(coins>=w.price){coins-=w.price;owned[id]=true;weapon=id;}
-    ammo=w.mag;buildWeapon();saveGame();
-   },!owned[id]&&coins<w.price);
-  });
- }else if(tab==='upgrades'){
-  const cost=45*(weaponLevels[weapon]||1);
-  add('⚙️',weaponBase[weapon].name+' Lv.'+weaponLevels[weapon],'提升当前武器伤害',cost+' 金币',()=>{
-   if(coins>=cost&&weaponLevels[weapon]<5){coins-=cost;weaponLevels[weapon]++;saveGame();}
-  },coins<cost||weaponLevels[weapon]>=5);
- }else if(tab==='skins'){
-  Object.keys(skinDefs).forEach(id=>{
-   const s=skinDefs[id];
-   add(s.emoji,s.name,'角色外观',ownedSkins[id]?'已拥有':s.price+' 金币',()=>{
-    if(ownedSkins[id])skin=id;
-    else if(coins>=s.price){coins-=s.price;ownedSkins[id]=true;skin=id;}
-    saveGame();
-   },!ownedSkins[id]&&coins<s.price);
-  });
- }else{
-  Object.keys(gearDefs).forEach(id=>{
-   const g=gearDefs[id];
-   add(g.emoji,g.name,g.desc,ownedGear[id]?'已拥有':g.price+' 金币',()=>{
-    if(ownedGear[id])equipped[id]=!equipped[id];
-    else if(coins>=g.price){coins-=g.price;ownedGear[id]=true;equipped[id]=true;}
-    saveGame();
-   },!ownedGear[id]&&coins<g.price);
-  });
- }
- $('shopCoins').textContent=coins;
-}
-function toggleShop(){
- if(!running)return;
- shopOpen=!shopOpen;$('shop').hidden=!shopOpen;
- $('shopToggle').textContent=shopOpen?'关闭商店':'🏪 商店';
- if(shopOpen)setTab('weapons');
-}
-function useMed(){
- if(medkits>0&&hp<100){
-  medkits--;hp=Math.min(100,hp+45);saveGame();updateUI();
- }
-}
-function useGrenade(){
- if(!running||grenades<=0)return;
- grenades--;
- enemies.forEach(e=>{
-  if(e.group.position.distanceTo(camera.position)<14){
-   e.hp-=100;
-   if(e.hp<=0){e.alive=false;worldGroup.remove(e.group);score+=10;coins+=10;}
-  }
- });
- saveGame();updateUI();
-}
-function loadProfile(){
- try{
-  playerName=localStorage.getItem('ultimate_breakout_name')||'游客';
-  selectedMap=localStorage.getItem('ultimate_breakout_map')||'training';
- }catch(e){}
-}
-function showPage(page){
- ['leaderboard','news','maps'].forEach(x=>$(x+'Page').hidden=page!==x);
- document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
- if(page==='leaderboard')renderLeaderboard();
- if(page==='maps')renderMaps();
-}
-function renderMaps(){
- const root=$('mapChoices');root.innerHTML='';
- Object.keys(MAPS).forEach(id=>{
-  const el=document.createElement('div');el.className='item';
-  el.innerHTML=`<div class="emoji">🗺️</div><b>${MAPS[id].name}</b>`;
-  const b=document.createElement('button');
-  b.textContent=id===selectedMap?'正在使用':'选择地图';
-  b.disabled=id===selectedMap;
-  b.onclick=()=>{
-   selectedMap=id;localStorage.setItem('ultimate_breakout_map',id);
-   buildWorld();renderMaps();
-  };
-  el.appendChild(b);root.appendChild(el);
- });
-}
-function saveBoard(){
- const b=JSON.parse(localStorage.getItem('ultimate_breakout_board')||'[]');
- b.push({name:playerName,score,date:new Date().toLocaleDateString()});
- b.sort((a,c)=>c.score-a.score);
- localStorage.setItem('ultimate_breakout_board',JSON.stringify(b.slice(0,20)));
- submitOnlineScore();
-}
-async function submitOnlineScore(){
- if(!ONLINE_BOARD_READY)return;
- try{
-  await fetch(SUPABASE_URL+'/rest/v1/scores',{
-   method:'POST',
-   headers:{apikey:SUPABASE_ANON_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
-   body:JSON.stringify({player_name:playerName.slice(0,14),score})
-  });
- }catch(e){console.warn(e);}
-}
-async function renderLeaderboard(){
- const root=$('leaderboardList'),status=$('onlineBoardStatus');
- try{
-  if(!ONLINE_BOARD_READY)throw Error('云端未配置');
-  const r=await fetch(SUPABASE_URL+'/rest/v1/scores?select=player_name,score,created_at&order=score.desc&limit=50',{
-   headers:{apikey:SUPABASE_ANON_KEY}
-  });
-  if(!r.ok)throw Error('HTTP '+r.status);
-  const rows=await r.json();
-  status.textContent='🌐 在线排行榜';
-  root.innerHTML=rows.map((x,i)=>
-   `<div class="item" style="display:flex;flex-direction:row;justify-content:space-between;margin:6px 0"><b>${i+1}. ${String(x.player_name).replace(/[&<>]/g,'')}</b><span>${x.score} 分</span></div>`
-  ).join('')||'还没有成绩';
- }catch(e){
-  status.textContent='在线排行榜暂时不可用，显示本机记录';
-  const rows=JSON.parse(localStorage.getItem('ultimate_breakout_board')||'[]');
-  root.innerHTML=rows.map((x,i)=>`<div class="item">${i+1}. ${x.name}　${x.score}分</div>`).join('')||'暂无成绩';
- }
-}
-function setScope(v){
- scoped=!!v;$('scopeBtn').classList.toggle('active',scoped);
- $('aimReticle').classList.toggle('scoped',scoped);
- camera.fov=scoped?34:76;camera.updateProjectionMatrix();
-}
-function setCrouch(v){
- crouched=!!v;$('crouchBtn').classList.toggle('active',crouched);
-}
-function bindControls(){
- $('joinRoomBtn').onclick=joinMultiplayerRoom;
- $('leaveRoomBtn').onclick=leaveMultiplayerRoom;
- window.addEventListener('keydown',e=>{
-  keys[e.key]=true;
-  if([' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();
-  if(e.key.toLowerCase()==='r')reload();
-  if(e.key==='Control')setCrouch(true);
-  if(e.key==='Shift')sprinting=true;
-  if(e.key==='MouseRight')setScope(true);
- });
- window.addEventListener('keyup',e=>{
-  keys[e.key]=false;
-  if(e.key==='Control')setCrouch(false);
-  if(e.key==='Shift')sprinting=false;
- });
- $('start').onclick=reset;
- $('shopToggle').onclick=toggleShop;
- $('scopeBtn').onclick=()=>setScope(!scoped);
- $('crouchBtn').onclick=()=>setCrouch(!crouched);
- $('sprintBtn').onpointerdown=e=>{
-  e.preventDefault();sprinting=true;$('sprintBtn').classList.add('active');
- };
- ['pointerup','pointercancel','pointerleave'].forEach(t=>
-  $('sprintBtn').addEventListener(t,()=>{
-   sprinting=false;$('sprintBtn').classList.remove('active');
-  })
- );
- $('jumpBtn').onpointerdown=e=>{
-  e.preventDefault();
-  if(camera.position.y<=playerHeight+.08)jumpVelocity=6.8;
- };
- $('closeShop').onclick=toggleShop;
- $('reload').onclick=reload;
- $('useMed').onclick=useMed;
- $('useGrenade').onclick=useGrenade;
- $('fire').addEventListener('pointerdown',e=>{
-  e.preventDefault();fireHeld=true;shoot();
- });
- ['pointerup','pointercancel','pointerleave'].forEach(t=>
-  $('fire').addEventListener(t,()=>fireHeld=false)
- );
- $('loginBtn').onclick=()=>{
-  const n=prompt('请输入玩家昵称（2-14个字符）',playerName);
-  if(n&&n.trim().length>=2){
-   playerName=n.trim().slice(0,14);
-   localStorage.setItem('ultimate_breakout_name',playerName);
-   updateUI();
-  }
- };
- $('profileBtn').onclick=()=>alert('玩家：'+playerName+'\n金币：'+coins+'\n武器：'+weaponBase[weapon].name);
- document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showPage(b.dataset.page));
- document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
- $('refreshBoard').onclick=renderLeaderboard;
- $('clearBoard').onclick=()=>{
-  if(confirm('清空本机排行榜？')){
-   localStorage.removeItem('ultimate_breakout_board');renderLeaderboard();
-  }
- };
- $('saveReset').onclick=()=>{
-  if(confirm('重置本地游戏存档？')){
-   localStorage.removeItem(SAVE_KEY);location.reload();
-  }
- };
- const pad=$('joystick'),knob=$('joystickKnob');
- let pid=null;
- pad.addEventListener('pointerdown',e=>{
-  pid=e.pointerId;pad.setPointerCapture(pid);stickMove(e);
- });
- pad.addEventListener('pointermove',e=>{
-  if(pid===e.pointerId)stickMove(e);
- });
- function stickMove(e){
-  const r=pad.getBoundingClientRect();
-  const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
-  const max=r.width*.31,d=Math.hypot(dx,dy);
-  const x=d>max?dx/d*max:dx,y=d>max?dy/d*max:dy;
-  knob.style.transform=`translate(${x}px,${y}px)`;
-  stick.x=x/max;stick.y=y/max;
- }
- function stop(){
-  pid=null;stick.x=stick.y=0;knob.style.transform='translate(0,0)';
- }
- ['pointerup','pointercancel','lostpointercapture'].forEach(t=>pad.addEventListener(t,stop));
-}
-function reload(){
- if(reloading||!running)return;
- reloading=true;$('reload').textContent='换弹中…';
- setTimeout(()=>{
-  ammo=weaponBase[weapon].mag*(equipped.pack?1.2:1);
-  reloading=false;$('reload').textContent='🔄 换弹';updateUI();
- },950);
-}
-loadGame();
-loadProfile();
-init3D();
-bindControls();
-updateUI();
-showPage('game');
-window.addEventListener('beforeunload',()=>{
- try{if(realtimeChannel)realtimeClient.removeChannel(realtimeChannel);}catch(e){}
-});
+function reload(){if(reloading||!running)return;reloading=true;$('reload').textContent='换弹中…';setTimeout(()=>{ammo=weaponBase[weapon].mag*(equipped.pack?1.2:1);reloading=false;$('reload').textContent='🔄 换弹';updateUI();},950);}
+loadGame();loadProfile();init3D();bindControls();updateUI();showPage('game');window.addEventListener('beforeunload',()=>{try{if(realtimeChannel)realtimeClient.removeChannel(realtimeChannel);}catch(e){}});
+
 </script>
 </body>
 </html>
